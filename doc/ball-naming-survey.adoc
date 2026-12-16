@@ -1,0 +1,111 @@
+= Ball naming across vendors: survey of 2026-12-16
+:toc:
+
+Question (the user, 2026-12-16): do vendors name the balls the same way when the package is the same? Short answer from the data below: *the names follow one JEDEC scheme; which positions carry a ball is a property of each package and must be read from data.* Three vendors, one package type (a 16 x 16 ball matrix); nothing larger was compared.
+
+== The scheme
+
+Rows are letters in the JEDEC order, which leaves out I, O, Q, S, X and Z (A B C D E F G H J K L M N P R T U V W Y, then AA, AB ...). Columns are numbers from 1. A1 is at the corner marked by the pin 1 indicator. The skipped letters are confirmed from other vendors' package drawings (Analog Devices 260-ball drawing, rows A to R without I, O, Q) and from Cadence's description of the JEDEC option; I did not read the JEDEC standard itself.
+
+== Evidence
+
+[cols="2,2,2,3"]
+|===
+|Package |Body, pitch |Source |What was found
+|Lattice ECP5 CABGA256 |14 x 14 mm, 0.80 mm (DS-02053 rev 8.0, figures 92 and 93) |`fpga-sc-02034-3-0-ecp5u-45-pinout.csv` |256 balls, rows A to T (16 rows, no I O Q S), columns 1 to 16, no empty position
+|Lattice ECP5 CABGA381, CABGA554, CABGA756, CSFBGA285 |(not read) |`ecp5u85pinout.csv`, the -12 and -45 files |All JEDEC letters, columns from 1. CABGA554 has rows A to AF with G and Y without any ball; CABGA756 A to AM
+|AMD (Xilinx) Artix-7 xc7a35t FTG256 |17 x 17 mm, 1.0 mm (from distributor listings; not read in a drawing) |`package_pins.csv` of `xc7a35tftg256-2`, open-source prjxray-db, commit 44c0c4ce |172 I/O balls only (power and ground are not in this file). Rows A to T without I O Q S, columns 1 to 16. All 172 names are balls of the Lattice CABGA256 grid
+|Efinix Trion T13/T20 F256 |13 x 13 mm, 0.80 mm (Trion Packaging User Guide v5.3, package table) |Same guide, "256-Ball FBGA Pinout Diagram" (figure 25) |Column labels 1 to 16; row labels A, B, C ... H, J, K ... N, P, R, as in the JEDEC order
+|===
+
+So three vendors use the same 16 x 16 names (A1 to T16) for three different physical packages (14, 13 and 17 mm bodies, 0.8 and 1.0 mm pitch). The *name* follows the matrix, not the body size or the vendor.
+
+== What differs
+
+* *Which positions exist.* A full matrix (16 x 16 = 256) has no gaps. Larger packages leave out positions or whole rows (Lattice CABGA554: G and Y empty, 122 positions in all). Whether another vendor's package of the same ball count has the same gaps was not checked.
+* *What the file lists.* Lattice's CSV lists every ball with its function (supply, NC, reserved included). AMD's `package_pins.csv` lists the I/O balls only, so the supply, ground and NC balls are missing; they come from AMD's package files (not fetched). Efinix's pinout files (`efinixinc.com/support`, the Documentation page) were not fetched; the packaging guide has the ball map as a figure only.
+* *Names of functions and supplies* are vendor's own (`VCCIO`, `VCCO_35`, `GPIOL_50`). The tool recognises Lattice's.
+* *Package names.* CABGA256 (Lattice), FTG256 (AMD), F256 (Efinix, Intel) are marketing and standards names for different outlines; the name alone does not say that two packages have the same body.
+
+== Consequence for the tool
+
+* The grid layer (rows from the JEDEC order, columns from 1, `NO BALL` for a missing position) is vendor-neutral already; the existing code in `src/cells.rs` implements it.
+* The vendor-specific part is the reader (file layout and function names) and the colour rules for supplies. A reader for another vendor must produce the same `Package` (ball to function, bank), including the supply and NC balls, which AMD's CSV does not give.
+* Do not infer the populated positions from the ball count or from the package name; read them from the file.
+
+== Files of this survey
+
+Downloaded on 2026-12-16 with the user's yes, to `/home/igmar/projects/tmp/brd-coordinator/vendor-pinouts/` (outside the repository): `amd-ftg256/package_pins.csv` (8 KB), `efinix-pkg-ug/trion-packaging-ug-v5.3.pdf` (5 MB), `efinix-an019/an019.pdf` (0.6 MB; Efinix pin migration guide, not used). Not obtained: Altera EP4CE22 pin-out PDF (refused, HTTP 403), Efinix's own pinout CSV.
+
+== Validation, part 2 (2026-12-16): the lettering and the CABGA554 gaps
+
+*Is the JEDEC lettering followed?* Yes, in every Lattice source read.
+
+* Lattice's own drawing of the 554-ball caBGA (DS-02053 rev 8.0, figure 127, page 132) labels 26 rows A B C D E F G H J K L M N P R T U V W Y AA AB AC AD AE AF (no I, O, Q, S, X, Z) and 26 columns, 23 x 23 mm body, 0.80 mm pitch, 20.0 mm ball field. The JEDEC letters G and Y are *labelled rows*: the lettering has no jump.
+* The pinout CSVs of ECP5U-12, -25, -45 and -85 use only those letters and columns starting at 1, for the five BGA packages.
+* Not read: the JEDEC standard itself (JEP95 and the MO outlines). The drawing cites JEDEC only for other packages.
+
+*Is the CABGA554 gap pattern fixed?* Within the data on disk, yes:
+
+* The 554 ball positions of ECP5U-85 (`ecp5u85pinout.csv` and its `-v2` copy) and of ECP5U-45 (`fpga-sc-02034`) are the same set, ball for ball.
+* The pattern (rows and columns marked `.` have no ball in the CSV; 26 x 26 = 676 positions, 554 balls, 122 empty):
++
+----
+      12345678901234567890123456
+  A   .ooooo.oooooooooooo.ooooo.
+  B-E oooooo.oooooooooooo.oooooo      (rows B, C, D, E)
+  F   ooooo..ooo.oooo.ooo..ooooo
+  G   ..........................      whole row empty
+  H   oooooo.oooooooooooo.oooooo      (rows H, J, K, M, N, P, R, U, V, W alike; L and T have two more gaps)
+  Y   ..........................      whole row empty
+  AA  ooooo.o.oo.oooo.oo.o.ooooo
+  AB  ooooooo.oo.oooo.oo.ooooooo
+  AC, AD  full rows
+  AE  ooooooo.oo.oo.oo.oo.oo.ooo
+  AF  .oooooo.oo.oo.oo.oo.oo.oo.
+----
++
+Columns 7 and 20 (21 in rows L and T) are empty channels in the large blocks; rows G and Y are empty channels. The bottom view of Lattice's figure 127 shows the same three row blocks and the two vertical channels.
+* The same holds for CABGA381 and CSFBGA285 (ECP5U-12, -25, -45, -85) and CABGA256 (-12, -25, -45): one ball set per package name.
+
+*What is not proved.*
+
+* The LFE5UM and LFE5UM5G devices (SERDES variants, 25/45/85) also come in 285, 381 and 554 caBGA. Lattice's hardware checklist (TN-02038) says one can migrate between LFE5U and LFE5UM within a package, which implies the same footprint, but their pinout files are not on disk.
+* Lattice draws the 381-ball caBGA in two options, "all except LAE5UM-45F" and "LAE5UM-45F" (figures 113 and 114): the same package name has two drawings. I did not compare them; the difference may be only height or ball size.
+* ECP5 CABGA756 exists in the -85 only; one file, nothing to compare.
+
+*Consequence.* A built-in table of ECP5 package grids (rows, columns and the empty positions) is justified for CABGA554 on the ECP5U-45 and -85 data, and for 256, 285, 381. It should be built from the data, checked in a test against every pinout file on disk, and carry a source note per package. For the UM and UM5G files and the LAE5UM-45F, see the files to fetch in the report of 2026-12-16.
+
+== Validation, part 3 (2026-12-16): all ten ECP5 pinout files
+
+The six SERDES pinouts were downloaded from Lattice's ECP5 page (`www.latticesemi.com/ECP5`, document ids 50490, 50491, 50493, 51577, 51578, 51579; the user's yes, 2026-12-16) into `/home/igmar/projects/tmp/brd-coordinator/vendor-pinouts/lattice-ecp5-serdes/` (outside the repository):
+
+[cols="2,1,1,1"]
+|===
+|File |Version |Date |Size
+|ECP5UM-25 / -45 / -85 Pinout |1.0 |2015-02-11 |20.4 / 28.1 / 40.7 KB
+|ECP5UM5G-25 / -45 / -85 Pinout |1.0 |2016-02-23 |20.4 / 28.1 / 40.7 KB
+|===
+
+With the four ECP5U files already on disk (-12 v2.0, -25 v2.0, -45 v3.0, -85 v1.0), *all ten ECP5 devices give one ball set per package name*:
+
+[cols="2,1,3"]
+|===
+|Package |Devices |Result
+|CABGA256 |3 |one ball set (256)
+|CSFBGA285 |10 |one ball set (285)
+|CABGA381 |10 |one ball set (381)
+|CABGA554 |6 (U-45, U-85, UM-45, UM-85, UM5G-45, UM5G-85) |one ball set (554)
+|CABGA756 |3 (U-85, UM-85, UM5G-85) |one ball set (756)
+|===
+
+So the gaps of the ECP5 packages are a property of the package name, and they are built in (`src/known.rs`, made by `tools/gen_known_ecp5.py`).
+
+*Limits of that statement.*
+
+* ECP5 only. A package name is not unique across Lattice families: other families use the same name (caBGA256 in MachXO3, ispMACH, ...) for different outlines, so the built-in table is keyed to the ECP5 and says so in its output.
+* The LAE5UM-45F (automotive) is drawn in its own 381-ball option (DS-02053, figure 114) and has no pinout file on the ECP5 page; not checked.
+* The ECP5U-12 pinout on the page is v2.1 (2026-05-06); the copy on disk is v2.0. Not fetched; the ball sets of -12 and -25 agree with the rest.
+* Nothing says Lattice will not change a package later; the check against the vendor file (below) is the safeguard.
+
+*How the table is used.* When a pinout file is read and its package has a built-in layout, the program compares the file's ball set with it and prints a warning that names the differing balls; `ballmap packages [NAME]` prints the layouts. The drawing itself is still made from the file, so a file whose package really is different is drawn as the file says, with the warning.

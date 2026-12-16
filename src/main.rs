@@ -1,5 +1,5 @@
 use anyhow::{Context, Result};
-use ballmap::{cells, font, groups, netlist, pdf, pinout, pins, png, scene, svg};
+use ballmap::{cells, font, groups, netlist, packages, pdf, pinout, pins, png, scene, svg};
 use clap::{Parser, Subcommand};
 use std::{fs, io::Read};
 
@@ -25,6 +25,11 @@ enum Cmd {
         /// Output CSV (default: stdout)
         #[arg(long)]
         out: Option<String>,
+    },
+    /// List the packages whose ball layout is built in, or print one layout as a grid
+    Packages {
+        /// Package name, e.g. CABGA554; without it the packages are listed
+        name: Option<String>,
     },
 }
 
@@ -68,8 +73,32 @@ fn main() -> Result<()> {
         }
         return Ok(());
     }
+    if let Some(Cmd::Packages { name }) = cli.cmd {
+        match name {
+            Some(n) => match packages::find(&n) {
+                Some(k) => print!("{}", packages::grid_text(k)),
+                None => anyhow::bail!("no built-in layout for package {n:?}; known: {}", known_names()),
+            },
+            None => {
+                for k in ballmap::known::KNOWN {
+                    println!(
+                        "{} {}: {} balls, {} empty positions, from {} device file(s)",
+                        k.family,
+                        k.package,
+                        packages::balls(k).len(),
+                        packages::empty_positions(k),
+                        k.devices
+                    );
+                }
+            }
+        }
+        return Ok(());
+    }
     let a = cli.draw.context("missing arguments; see --help")?;
     let pkg = pinout::read_pinout(&fs::read_to_string(&a.pinout).with_context(|| a.pinout.clone())?, &a.package)?;
+    if let Some(w) = packages::compare(&pkg) {
+        eprintln!("warning: {w}");
+    }
     let p = pins::read_pins(&fs::read_to_string(&a.pins).with_context(|| a.pins.clone())?, &pkg)?;
     let (cs, cell_warnings) = cells::build_cells(&pkg, &p);
     for w in &cell_warnings {
@@ -116,4 +145,8 @@ fn main() -> Result<()> {
     }
     eprintln!("{} balls, {} without ball", cs.len(), cells::no_ball_count(&cs));
     Ok(())
+}
+
+fn known_names() -> String {
+    ballmap::known::KNOWN.iter().map(|k| k.package).collect::<Vec<_>>().join(", ")
 }

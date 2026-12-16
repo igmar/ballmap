@@ -32,6 +32,16 @@ ballmap --pinout FILE --package NAME --pins FILE [options]
 
 Warnings go to standard error, one per line, `warning: ...`. The last line is always `N balls, M without ball` (the number of balls drawn and of grid positions with no ball). Any error stops the program with a message on standard error and a non-zero exit status; nothing is written for the outputs in that case, except that `--cells` may already have been written.
 
+=== Packages
+
+[source,sh]
+----
+ballmap packages              # list the built-in layouts
+ballmap packages CABGA554     # print one layout as a grid (o = ball, . = none)
+----
+
+The positions that carry a ball are built in for the Lattice ECP5 BGA packages (CABGA256, CSFBGA285, CABGA381, CABGA554, CABGA756). When a pinout file is drawn and its package has a built-in layout, the file's ball set is compared with it; a difference is a warning that names balls. See xref:ball-naming-survey.adoc[ball-naming-survey.adoc] for the evidence and limits.
+
 === Netlist
 
 [source,sh]
@@ -85,12 +95,12 @@ A group file overrides this: its nets leave the prefix groups and form one group
 [cols="1,4"]
 |===
 |Error |Unknown package (the message lists the file's packages); header not `PAD`; header not `ball,net`; a ball in the pin list that the package does not have; a ball listed twice; a ball of the package missing from the pin list; a net in two groups; a bad group line or colour; a net that does not fit a cell; no usable font; an unknown output format; a netlist with no pins for the reference.
-|Warning |A net on an NC or RESERVED ball (not drawn); a supply ball with no net; a group pattern that matches nothing; more than 24 groups.
+|Warning |The pinout's ball set differs from the built-in layout of that package; a net on an NC or RESERVED ball (not drawn); a supply ball with no net; a group pattern that matches nothing; more than 24 groups.
 |===
 
 == Supported packages
 
-*What works (tested).* Any package that is a column of a Lattice-layout pinout CSV and whose balls are named by letters and numbers. These were run on 2026-12-16 with the files under `msxdoc/fpga/lattice/ecp5/`, on a pin list with every ball unconnected:
+*What works (tested).* Any package that is a column of a Lattice-layout pinout CSV and whose balls are named by letters and numbers. The five ECP5 BGA packages also have their layout built in (see "Packages" above). These were run on 2026-12-16 with the files under `msxdoc/fpga/lattice/ecp5/`, on a pin list with every ball unconnected:
 
 [cols="2,2,3"]
 |===

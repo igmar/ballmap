@@ -33,6 +33,8 @@ pin list CSV      --> pins::read_pins     --> ball -> net   (checked against the
 |`svg.rs` |Writes the `Scene` as SVG text.
 |`png.rs`, `pdf.rs` |Render that SVG text with resvg and svg2pdf. Each checks that the SVG names the font it will use.
 |`font.rs` |Picks the one font family; measures text width for the layout.
+|`known.rs` |Generated table of package layouts (rows of `o` and `.`), made by `tools/gen_known_ecp5.py` from the vendor pinout files. Do not edit by hand.
+|`packages.rs` |Looks a package up in that table; compares a pinout's ball set with it; prints a layout as a grid.
 |`netlist.rs` |KiCad XML to pin list (roxmltree).
 |`lib.rs` |Exports the modules; the tests use them directly.
 |===
@@ -48,17 +50,18 @@ pin list CSV      --> pins::read_pins     --> ball -> net   (checked against the
 
 == Tests
 
-`cargo test` runs 27 tests.
+`cargo test` runs 31 tests.
 
 * `src/*` unit tests (4): the glob, the prefixes, the group file parser, the netlist reader.
 * `tests/example.rs` (4): the made-up example in `examples/`; needs no vendor file.
+* `tests/known.rs` (4): the built-in layouts: counts, the CABGA554 rows and channels, agreement with the Lattice file for every known package, and a planted missing and extra ball that must be named. Needs the Lattice file.
 * `tests/golden.rs` (19): need the Lattice ECP5U-85 pinout. They compare the cells of the ionboard v4 map (`tests/golden/v4_pins.csv` to `v4_cells.csv`, main `9a3ca93` of the ionboard repository, 2026-11-20), plant a swapped net and check it is named, check counts and the grid, that SVG, PNG and PDF agree in size and font, that every cell's text is in the PDF and fits its cell, that a truncated net is caught, that a CABGA756 grid fits its page, and that bad inputs give errors that name the item.
 
 The vendor file is found through `BALLMAP_PINOUT`, else `$HOME/projects/msxdoc/fpga/lattice/ecp5/ecp5u85pinout.csv`. A missing file fails the tests; it never skips them. The PDF tests call `pdfinfo`, `pdftotext` and `pdffonts` (poppler-utils). `cargo clippy --all-targets` should stay clean.
 
 == Changing it
 
-* *A new package column in the same vendor file:* nothing to do.
+* *A new package column in the same vendor file:* nothing to do for drawing. To build its layout in, run `python3 -I tools/gen_known_ecp5.py src/known.rs <every ECP5 pinout CSV>`; the script stops if two files disagree on a package. Keep the table keyed to the family: a package name is not unique across families.
 * *A new output format:* add a writer that takes the SVG text or the `Scene`, add its name to the check in `main.rs`, and add a test that its text equals the cells' text (see `pdf_has_one_page_and_all_cell_text`).
 * *A new cell kind or colour:* `Kind` and `fill_for` and the legend in `scene.rs`, `cells_csv` code, then the golden files.
 * *Another vendor:* see the end of "Supported packages" in the user guide; add a fixture with a small made-up file of that vendor's layout, as `examples/tiny-pinout.csv` does for Lattice's.

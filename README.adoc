@@ -34,6 +34,7 @@ ballmap --pinout ecp5u85pinout.csv --package CABGA554 --pins pins.csv \
 |`doc/input-formats.adoc` |The three input files in detail: the vendor pinout CSV, the `ball,net` pin list, the KiCad XML netlist; the group file; the cells file written by `--cells`.
 |`doc/design.adoc` |How the program is built: modules, the drawing layout, fonts, checks.
 |`HANDOVER.adoc` |State, history, decisions, known limits and open items, for whoever takes the tool over.
+|`doc/ball-naming-survey.adoc` |Evidence that vendors name balls the same way, and that the ECP5 package gaps are fixed; its limits.
 |`examples/` |A made-up four-by-four package with pin list and group file; it needs no vendor file.
 |===
 
@@ -45,4 +46,4 @@ ballmap --pinout ecp5u85pinout.csv --package CABGA554 --pins pins.csv \
 
 == Status
 
-Version 0.1.0. All 27 tests pass and `cargo clippy --all-targets` is clean (2026-12-16). Tested on Lattice ECP5 pinout files only; see "Supported packages" in the user guide for what that means.
+Version 0.1.0. All 31 tests pass and `cargo clippy --all-targets` is clean (2026-12-16). Tested on Lattice ECP5 pinout files only; see "Supported packages" in the user guide for what that means.

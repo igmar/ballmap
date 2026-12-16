@@ -6,10 +6,11 @@ Written 2026-12-16 by brd-coordinator of the ionboard project, for whoever takes
 == Resume
 
 * *What:* a Rust command-line tool that draws an FPGA ball map (SVG, PNG, PDF) from a vendor pinout CSV and a `ball,net` pin list; a KiCad XML netlist can be turned into the pin list. Version 0.1.0.
-* *State:* complete for its purpose. 27 tests pass, clippy is clean (2026-12-16, rustc 1.99.1). It was moved on 2026-12-16 from `tools/ballmap` of the ionboard repository into this repository (copy; history of the four ionboard commits is *not* carried over, see below). *This repository has no commit yet.*
+* *State:* complete for its purpose. 31 tests pass, clippy is clean (2026-12-16, rustc 1.99.1). It was moved on 2026-12-16 from `tools/ballmap` of the ionboard repository into this repository (copy; history of the four ionboard commits is *not* carried over, see below). *This repository has no commit yet.*
 * *Used for:* the ionboard board's ECP5 CABGA554 map. The latest one: `ionboard-handover/ecp5u85_bg554_ball_map_main-8d36fa4.pdf` (ionboard main `8d36fa4`, 2026-12-14).
 * *Packages:* any BGA package in a Lattice-layout pinout CSV; tested on the ECP5 CABGA256, 381, 554, 756 and CSFBGA285. Leaded packages and other vendors are not supported (user guide, "Supported packages").
 * *Outside this repository, needed to run the full tests:* Lattice's pinout `ecp5u85pinout.csv` (`$BALLMAP_PINOUT`), not committed because it is vendor data.
+* *Built-in layouts (2026-12-16, after the move):* the ball positions of the five ECP5 BGA packages are built in (`src/known.rs`, generated); a pinout whose package differs from them gives a warning; `ballmap packages` prints them. Evidence: all ten ECP5 pinout files agree (`doc/ball-naming-survey.adoc`, part 3). Vendor naming survey: the JEDEC scheme is common to Lattice, AMD and Efinix (same survey).
 * *Open:* no license is set; the first commit is to be made; the known limits below.
 * *Where to look first:* `README.adoc`, `doc/user-guide.adoc`, `doc/input-formats.adoc`, `doc/design.adoc`.
 
@@ -64,6 +65,8 @@ The map the tool replaced was a hand-made `ecp5u85_bg554_ball_map_v4.pdf` (2026-
 
 [cols="1,3"]
 |===
+|Built-in layouts are ECP5 only |A package name is not unique across Lattice families; other families need their own entries and a family selector. The LAE5UM-45F has no pinout on disk. Regenerate with `tools/gen_known_ecp5.py` when Lattice revises a file.
+|Next steps agreed (not done) |`--list-packages` for a pinout file, a package view drawn from the pinout alone (balls coloured by bank, no pin list), a clear error for leaded packages, then other vendors (AMD's `package_pins.csv` lists I/O balls only).
 |Leaded packages |A pinout column of pin numbers draws one row of N cells. A pin-ring drawing for QFP would be a new scene.
 |Other vendors |Supply, NC and RESERVED are recognised by Lattice's names; legend and colours name VCC, VCCAUX, VCCIO. See the end of "Supported packages".
 |Net names with `/` |`ballmap netlist` cuts a net name at the last `/` (it removes the sheet path); a net whose own name contains `/` is shortened.
