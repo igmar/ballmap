@@ -104,14 +104,56 @@ pub fn page_for(nrows: usize, ncol: u32) -> (f64, f64, f64) {
     (lx + 568.0, Y0 + nrows as f64 * PITCH + 16.6, lx)
 }
 
+/// What differs between the board view (nets from a pin list) and the package view (the vendor's file alone).
+pub struct View {
+    pub subtitle: String,
+    pub notes: Vec<String>,
+    /// Leave the "UNUSED I/O" legend line out when it would say 0.
+    pub hide_unused: bool,
+}
+
+impl View {
+    /// The board view: ball, board net, package function.
+    pub fn board(package: &str) -> View {
+        View {
+            subtitle: format!("Package {package}, top view. Cell: ball, board net, package function."),
+            notes: NOTES.iter().map(|s| s.to_string()).collect(),
+            hide_unused: false,
+        }
+    }
+
+    /// The package view: ball, package function, I/O bank; coloured by bank.
+    pub fn package(package: &str) -> View {
+        View {
+            subtitle: format!("Package {package}, top view. Cell: ball, package function, I/O bank."),
+            notes: PACKAGE_NOTES.iter().map(|s| s.to_string()).collect(),
+            hide_unused: true,
+        }
+    }
+}
+
+const PACKAGE_NOTES: [&str; 6] = [
+    "Package view: drawn from the vendor's pinout file alone; no board nets.",
+    "Power and ground balls show their type; VSS is shown as GND; the VCCIO supplies share one colour.",
+    "Other balls are coloured by I/O bank; balls with no bank are grouped as 'no bank'.",
+    "NO BALL is dark hatched: no physical package ball.",
+    "VENDOR NC = physical ball whose package function is NC; RESERVED = ball the vendor marks RESERVED.",
+    "Top view; rows and columns as in the vendor pinout.",
+];
+
 pub fn build_scene(cells: &[Cell], col: &Colouring, title: &str, package: &str, font: &Font) -> Result<Scene> {
+    build_scene_with(cells, col, title, package, font, &View::board(package))
+}
+
+pub fn build_scene_with(cells: &[Cell], col: &Colouring, title: &str, package: &str, font: &Font, view: &View) -> Result<Scene> {
     let by_ball: BTreeMap<&str, (usize, &Cell)> = cells.iter().enumerate().map(|(i, c)| (c.ball.as_str(), (i, c))).collect();
     let rows = row_labels(cells);
     let ncol = max_col(cells);
     let mut items = vec![];
     let t = |x, y, s: &str, size, bold, color, center| Item::Text { x, y, s: s.to_string(), size, bold, color, center };
     items.push(t(55.0, 48.0, title, 22.0, true, BLACK, false));
-    items.push(t(55.0, 70.0, &format!("Package {package}, top view. Cell: ball, board net, package function."), 9.0, false, BLACK, false));
+    let _ = package;
+    items.push(t(55.0, 70.0, &view.subtitle, 9.0, false, BLACK, false));
     for ci in 1..=ncol {
         items.push(t(X0 + (ci - 1) as f64 * PITCH + CW / 2.0, Y0 - 14.0, &ci.to_string(), 10.0, true, BLACK, true));
     }
@@ -177,7 +219,9 @@ pub fn build_scene(cells: &[Cell], col: &Colouring, title: &str, package: &str, 
     for g in &col.groups {
         entries.push((g.name.clone(), g.count, g.color, false));
     }
-    entries.push(("UNUSED I/O".into(), n(Kind::Unused), (247, 247, 209), false));
+    if !(view.hide_unused && n(Kind::Unused) == 0) {
+        entries.push(("UNUSED I/O".into(), n(Kind::Unused), (247, 247, 209), false));
+    }
     entries.push(("RESERVED".into(), n(Kind::Reserved), (235, 235, 235), false));
     entries.push(("VENDOR NC".into(), n(Kind::Nc), WHITE, false));
     for (label, count, fill, hatch) in entries {
@@ -191,7 +235,7 @@ pub fn build_scene(cells: &[Cell], col: &Colouring, title: &str, package: &str, 
     ly += 10.0;
     items.push(t(lx, ly, "Notes", 12.0, true, BLACK, false));
     ly += 18.0;
-    for note in NOTES {
+    for note in &view.notes {
         items.push(t(lx, ly, note, 8.0, false, BLACK, false));
         ly += 14.0;
     }

@@ -32,8 +32,22 @@ fn body_of(text: &str) -> String {
         .join("\n")
 }
 
-/// The packages the file offers: (name, number of balls), in column order.
-pub fn list_packages(text: &str) -> Result<Vec<(String, usize)>> {
+/// One package column of a pinout file.
+#[derive(Debug, Clone, PartialEq)]
+pub struct PackageInfo {
+    pub name: String,
+    pub balls: usize,
+    /// Every ball name is row letters followed by a column number, so it can be drawn as a ball grid.
+    pub grid: bool,
+}
+
+fn is_grid_name(b: &str) -> bool {
+    let i = b.find(|c: char| c.is_ascii_digit()).unwrap_or(0);
+    i > 0 && b[..i].chars().all(|c| c.is_ascii_uppercase()) && b[i..].chars().all(|c| c.is_ascii_digit())
+}
+
+/// The packages the file offers, in column order.
+pub fn list_packages(text: &str) -> Result<Vec<PackageInfo>> {
     let body = body_of(text);
     let mut rdr = csv::ReaderBuilder::new().flexible(true).from_reader(body.as_bytes());
     let header = rdr.headers().context("pinout: no header line")?.clone();
@@ -41,16 +55,23 @@ pub fn list_packages(text: &str) -> Result<Vec<(String, usize)>> {
         bail!("pinout: header must start with PAD, got {:?}", header.get(0));
     }
     let mut counts = vec![0usize; header.len()];
+    let mut grid = vec![true; header.len()];
     for rec in rdr.records() {
         let rec = rec?;
         for (c, n) in counts.iter_mut().enumerate().skip(FIXED) {
             let b = rec.get(c).unwrap_or("-").trim();
             if !b.is_empty() && b != "-" {
                 *n += 1;
+                grid[c] &= is_grid_name(b);
             }
         }
     }
-    Ok(header.iter().enumerate().skip(FIXED).map(|(c, h)| (h.to_string(), counts[c])).collect())
+    Ok(header
+        .iter()
+        .enumerate()
+        .skip(FIXED)
+        .map(|(c, h)| PackageInfo { name: h.to_string(), balls: counts[c], grid: grid[c] && counts[c] > 0 })
+        .collect())
 }
 
 pub fn read_pinout(text: &str, package: &str) -> Result<Package> {

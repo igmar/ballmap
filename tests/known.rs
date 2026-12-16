@@ -35,7 +35,8 @@ fn cabga554_has_two_empty_rows_and_channels() {
 #[test]
 fn every_known_package_matches_the_lattice_file() {
     let text = lattice();
-    for (name, _) in pinout::list_packages(&text).unwrap() {
+    for info in pinout::list_packages(&text).unwrap() {
+        let name = info.name;
         if let Some(_k) = packages::find(&name) {
             let pkg = pinout::read_pinout(&text, &name).unwrap();
             assert_eq!(packages::compare(&pkg), None, "{name}");

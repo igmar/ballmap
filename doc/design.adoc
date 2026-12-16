@@ -28,8 +28,8 @@ pin list CSV      --> pins::read_pins     --> ball -> net   (checked against the
 |`pinout.rs` |Reads the vendor CSV for one package. Seven fixed leading columns; the package is found by header name. Returns `Package`.
 |`pins.rs` |Reads `ball,net`; checks it covers the package exactly.
 |`cells.rs` |The `Cell` (ball, net, function, `Kind`) and the grid helpers: `split_ball`, `row_sequence` (JEDEC letters), `row_labels`, `max_col`, `no_ball_count`, `cells_csv`. The kind rules (`is_power`, NC, RESERVED) live here.
-|`groups.rs` |Group files (`parse_same`, `parse_group_arg`), the glob (`*`, `?`), default prefix groups, the 24-colour palette, `colourise`.
-|`scene.rs` |The layout: constants (cell 65, pitch 68.4, origin 70/215), text fitting (`wrap_net`, `fit_net`), page size (`page_for`), the legend and the notes. Builds one `Scene`.
+|`groups.rs` |(also `colourise_banks`, the package view's colouring) Group files (`parse_same`, `parse_group_arg`), the glob (`*`, `?`), default prefix groups, the 24-colour palette, `colourise`.
+|`scene.rs` |The layout (the `View` struct holds what differs between the board view and the package view: subtitle, notes, whether to hide an empty UNUSED line): constants (cell 65, pitch 68.4, origin 70/215), text fitting (`wrap_net`, `fit_net`), page size (`page_for`), the legend and the notes. Builds one `Scene`.
 |`svg.rs` |Writes the `Scene` as SVG text.
 |`png.rs`, `pdf.rs` |Render that SVG text with resvg and svg2pdf. Each checks that the SVG names the font it will use.
 |`font.rs` |Picks the one font family; measures text width for the layout.
@@ -50,10 +50,11 @@ pin list CSV      --> pins::read_pins     --> ball -> net   (checked against the
 
 == Tests
 
-`cargo test` runs 31 tests.
+`cargo test` runs 37 tests.
 
 * `src/*` unit tests (4): the glob, the prefixes, the group file parser, the netlist reader.
 * `tests/example.rs` (4): the made-up example in `examples/`; needs no vendor file.
+* `tests/package_view.rs` (6): the package list, the refusal of a leaded package, the package view's cells and bank groups, its SVG, and the bank counts of the Lattice CABGA554 (the last needs the Lattice file).
 * `tests/known.rs` (4): the built-in layouts: counts, the CABGA554 rows and channels, agreement with the Lattice file for every known package, and a planted missing and extra ball that must be named. Needs the Lattice file.
 * `tests/golden.rs` (19): need the Lattice ECP5U-85 pinout. They compare the cells of the ionboard v4 map (`tests/golden/v4_pins.csv` to `v4_cells.csv`, main `9a3ca93` of the ionboard repository, 2026-11-20), plant a swapped net and check it is named, check counts and the grid, that SVG, PNG and PDF agree in size and font, that every cell's text is in the PDF and fits its cell, that a truncated net is caught, that a CABGA756 grid fits its page, and that bad inputs give errors that name the item.
 

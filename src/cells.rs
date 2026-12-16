@@ -127,3 +127,40 @@ pub fn cells_csv(cells: &[Cell]) -> String {
     }
     s
 }
+
+/// An error when the package is not a ball grid: every ball name must be row letters followed by a column
+/// number (`A2`, `AF26`). A leaded package (pins `1`, `2`, ...) is refused here.
+pub fn grid_error(pkg: &Package) -> Option<String> {
+    let bad = |b: &str| match split_ball(b) {
+        Some((r, _)) => r.is_empty() || !r.chars().all(|c| c.is_ascii_uppercase()) || !b.chars().last().is_some_and(|c| c.is_ascii_digit()),
+        None => true,
+    };
+    let first = pkg.balls.keys().find(|b| bad(b))?;
+    Some(format!(
+        "package {}: ball names are not row letters followed by a column number (first: {first:?}); only ball grids (BGA) are drawn",
+        pkg.name
+    ))
+}
+
+/// The cells of the package view: no pin list. A signal ball shows its package function in the net's place
+/// and its bank (`bank 7`, or empty when the file gives none) in the function's place.
+pub fn package_cells(pkg: &Package) -> Vec<Cell> {
+    let pins: BTreeMap<String, String> = pkg.balls.keys().map(|b| (b.clone(), String::new())).collect();
+    let (cells, _) = build_cells(pkg, &pins);
+    cells
+        .into_iter()
+        .map(|mut c| {
+            if c.kind == Kind::Unused {
+                let pb = &pkg.balls[&c.ball];
+                let bank = match pb.bank.as_str() {
+                    "" | "-" => String::new(),
+                    b => format!("bank {b}"),
+                };
+                c.net = pb.function.clone();
+                c.function = bank;
+                c.kind = Kind::Used;
+            }
+            c
+        })
+        .collect()
+}

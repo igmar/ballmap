@@ -165,6 +165,31 @@ pub fn colourise(cells: &[Cell], overrides: &[Override]) -> Result<Colouring> {
     Ok(out)
 }
 
+/// The package view's colouring: one group per bank (the cell's function text), in numeric order of the
+/// bank; balls without a bank form the group `no bank`.
+pub fn colourise_banks(cells: &[Cell]) -> Colouring {
+    let name_of = |c: &Cell| if c.function.is_empty() { "no bank".to_string() } else { c.function.clone() };
+    let mut names: Vec<String> = cells.iter().filter(|c| c.kind == Kind::Used).map(name_of).collect();
+    names.sort_by_key(|n| (n == "no bank", n.trim_start_matches("bank ").parse::<u32>().unwrap_or(u32::MAX), n.clone()));
+    names.dedup();
+    let mut out = Colouring::default();
+    for (i, n) in names.iter().enumerate() {
+        if i == PALETTE.len() {
+            out.warnings.push(format!("more than {} banks: colours repeat", PALETTE.len()));
+        }
+        out.groups.push(GroupInfo { name: n.clone(), color: PALETTE[i % PALETTE.len()], count: 0 });
+    }
+    out.group_of = vec![None; cells.len()];
+    for (i, c) in cells.iter().enumerate() {
+        if c.kind == Kind::Used {
+            let gi = names.iter().position(|n| *n == name_of(c)).unwrap();
+            out.groups[gi].count += 1;
+            out.group_of[i] = Some(gi);
+        }
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

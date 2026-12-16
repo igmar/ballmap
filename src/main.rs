@@ -38,12 +38,15 @@ struct Args {
     /// Vendor package file (Lattice pinout CSV)
     #[arg(long)]
     pinout: String,
-    /// Package column name, e.g. CABGA554
+    /// Package column name, e.g. CABGA554 (required unless --list-packages)
     #[arg(long)]
-    package: String,
-    /// Pin list CSV `ball,net`
+    package: Option<String>,
+    /// Pin list CSV `ball,net`. Without it the package view is drawn from the pinout file alone
     #[arg(long)]
-    pins: String,
+    pins: Option<String>,
+    /// List the packages of the pinout file (name, balls, whether a ball grid) and stop
+    #[arg(long)]
+    list_packages: bool,
     /// Override file: `name: net, net [@RRGGBB]` per line, `*` and `?` allowed; `-` = stdin. Repeatable.
     #[arg(long)]
     same: Vec<String>,
@@ -95,12 +98,36 @@ fn main() -> Result<()> {
         return Ok(());
     }
     let a = cli.draw.context("missing arguments; see --help")?;
-    let pkg = pinout::read_pinout(&fs::read_to_string(&a.pinout).with_context(|| a.pinout.clone())?, &a.package)?;
+    let pinout_text = fs::read_to_string(&a.pinout).with_context(|| a.pinout.clone())?;
+    if a.list_packages {
+        for p in pinout::list_packages(&pinout_text)? {
+            let built_in = if packages::find(&p.name).is_some() { ", layout built in" } else { "" };
+            let grid = if p.grid { "ball grid" } else { "not a ball grid (not drawn)" };
+            println!("{}: {} balls, {grid}{built_in}", p.name, p.balls);
+        }
+        return Ok(());
+    }
+    let package = a.package.clone().context("--package is required (--list-packages shows the names in the file)")?;
+    let pkg = pinout::read_pinout(&pinout_text, &package)?;
+    if let Some(e) = cells::grid_error(&pkg) {
+        anyhow::bail!("{e}");
+    }
     if let Some(w) = packages::compare(&pkg) {
         eprintln!("warning: {w}");
     }
-    let p = pins::read_pins(&fs::read_to_string(&a.pins).with_context(|| a.pins.clone())?, &pkg)?;
-    let (cs, cell_warnings) = cells::build_cells(&pkg, &p);
+    let (cs, cell_warnings, view) = match &a.pins {
+        Some(pins_file) => {
+            let p = pins::read_pins(&fs::read_to_string(pins_file).with_context(|| pins_file.clone())?, &pkg)?;
+            let (cs, w) = cells::build_cells(&pkg, &p);
+            (cs, w, scene::View::board(&package))
+        }
+        None => {
+            if !a.same.is_empty() || !a.group.is_empty() {
+                anyhow::bail!("--same and --group colour board nets; without --pins the package view is coloured by bank");
+            }
+            (cells::package_cells(&pkg), vec![], scene::View::package(&package))
+        }
+    };
     for w in &cell_warnings {
         eprintln!("warning: {w}");
     }
@@ -121,7 +148,7 @@ fn main() -> Result<()> {
     for g in &a.group {
         ov.push(groups::parse_group_arg(g)?);
     }
-    let col = groups::colourise(&cs, &ov)?;
+    let col = if a.pins.is_some() { groups::colourise(&cs, &ov)? } else { groups::colourise_banks(&cs) };
     for w in &col.warnings {
         eprintln!("warning: {w}");
     }
@@ -131,7 +158,7 @@ fn main() -> Result<()> {
                 anyhow::bail!("unknown format {f:?} (svg, png, pdf)");
             }
         }
-        let sc = scene::build_scene(&cs, &col, &a.title, &a.package, &font::Font::system()?)?;
+        let sc = scene::build_scene_with(&cs, &col, &a.title, &package, &font::Font::system()?, &view)?;
         let svg_text = svg::write_svg(&sc);
         if a.formats.iter().any(|f| f == "svg") {
             fs::write(format!("{base}.svg"), &svg_text)?;

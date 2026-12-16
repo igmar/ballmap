@@ -23,7 +23,7 @@ Rules, as the reader (`src/pinout.rs`) applies them:
 
 * *Dropped before parsing:* empty lines, lines that start with `#` or `"#`, and lines that hold only commas.
 * *Header:* the first remaining line. Its first field must be exactly `PAD`, otherwise the error is `pinout: header must start with PAD`.
-* *Fixed columns:* the first seven columns are fixed. Column 1 (counting from 0) is the *package function* (`PL11A`, `GND`, `VCCIO7`, `NC`, ...), column 2 the *bank*, column 3 the *dual function*. Columns 4 to 6 (differential, high speed, DQS) are ignored. The program reads the bank and dual function but does not draw them.
+* *Fixed columns:* the first seven columns are fixed. Column 1 (counting from 0) is the *package function* (`PL11A`, `GND`, `VCCIO7`, `NC`, ...), column 2 the *bank*, column 3 the *dual function*. Columns 4 to 6 (differential, high speed, DQS) are ignored. The bank is drawn in the package view (no pin list) and used to colour it; a bank of `-` or empty means none. The dual function is read but not drawn.
 * *Package columns:* from column 7 on, each header names a package (`CABGA554`). `--package` must equal one of those names exactly (case-sensitive). An unknown name is an error that lists the names the file has.
 * *Other columns:* any column after the package columns that is not the chosen one is ignored (the ionboard working copy has an extra `NEWMSX_PORT` column).
 * *Ball cell:* in the chosen package's column, an empty field or `-` means "this pad has no ball in this package"; the row is skipped. Anything else is the ball name, whitespace trimmed.
@@ -48,7 +48,7 @@ So the program recognises another vendor's file only if its supply balls are nam
 
 === Ball names and the grid
 
-A ball name is the row letters followed by the column number: `A2`, `AF26`. The grid is drawn from these names:
+A ball name is the row letters followed by the column number: `A2`, `AF26`. A package whose ball names are not of that form (pin numbers `1`, `2`, ...) is not a ball grid and is refused. The grid is drawn from these names:
 
 * The *columns* run from 1 to the largest column number in the package.
 * The *rows* follow JEDEC letter order, skipping I, O, Q, S, X, Z: A to H, J to N, P, R, T to W, Y, then AA, AB, ... (two letters at most). Every row from the first to the last row that has a ball is drawn, empty rows included (the CABGA554 has empty rows G and Y). A grid position without a ball is drawn as `NO BALL`.

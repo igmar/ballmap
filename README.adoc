@@ -16,7 +16,15 @@ target/release/ballmap \
   --title "Tiny example" --out tiny
 ----
 
-This writes `tiny.svg`, `tiny.png` and `tiny.pdf`. For a real board:
+This writes `tiny.svg`, `tiny.png` and `tiny.pdf`. To see what a pinout file offers, and to draw the vendor's package alone (balls coloured by I/O bank, no pin list):
+
+[source,sh]
+----
+ballmap --pinout ecp5u85pinout.csv --list-packages
+ballmap --pinout ecp5u85pinout.csv --package CABGA554 --out pkg
+----
+
+For a real board:
 
 [source,sh]
 ----
@@ -46,4 +54,4 @@ ballmap --pinout ecp5u85pinout.csv --package CABGA554 --pins pins.csv \
 
 == Status
 
-Version 0.1.0. All 31 tests pass and `cargo clippy --all-targets` is clean (2026-12-16). Tested on Lattice ECP5 pinout files only; see "Supported packages" in the user guide for what that means.
+Version 0.1.0. All 37 tests pass and `cargo clippy --all-targets` is clean (2026-12-16). Tested on Lattice ECP5 pinout files only; see "Supported packages" in the user guide for what that means.

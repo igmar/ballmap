@@ -9,7 +9,16 @@ The input formats are in xref:input-formats.adoc[input-formats.adoc]. The progra
 
 == Commands
 
-=== Draw
+=== List the packages of a pinout file
+
+[source,sh]
+----
+ballmap --pinout FILE --list-packages
+----
+
+One line per package column: name, number of balls, whether it is a ball grid, and whether its layout is built in. A column that is not a ball grid (a leaded package such as `TQFP144`, or a column of something else such as `NEWMSX_PORT` in the ionboard file) is marked `not a ball grid (not drawn)`.
+
+=== Draw the board view
 
 [source,sh]
 ----
@@ -19,8 +28,9 @@ ballmap --pinout FILE --package NAME --pins FILE [options]
 [cols="2,5"]
 |===
 |`--pinout FILE` |The vendor pinout CSV (required).
-|`--package NAME` |The package column to use, for example `CABGA554` (required). Case-sensitive.
-|`--pins FILE` |The pin list CSV `ball,net` (required).
+|`--package NAME` |The package column to use, for example `CABGA554` (required unless `--list-packages`). Case-sensitive. A package that is not a ball grid is an error.
+|`--pins FILE` |The pin list CSV `ball,net`. Without it the package view is drawn (next section).
+|`--list-packages` |List the packages of the pinout file and stop.
 |`--out BASE` |Output base name. Writes `BASE.svg`, `BASE.png`, `BASE.pdf`. Without `--out` nothing is drawn, but the files are still read and checked, warnings are printed and `--cells` is written.
 |`--formats LIST` |Which outputs, comma separated: `svg`, `png`, `pdf`. Default all three. Any other word is an error.
 |`--title TEXT` |Title at the top of the page. Default `Ball map`.
@@ -31,6 +41,15 @@ ballmap --pinout FILE --package NAME --pins FILE [options]
 |===
 
 Warnings go to standard error, one per line, `warning: ...`. The last line is always `N balls, M without ball` (the number of balls drawn and of grid positions with no ball). Any error stops the program with a message on standard error and a non-zero exit status; nothing is written for the outputs in that case, except that `--cells` may already have been written.
+
+=== Draw the package view (no pin list)
+
+[source,sh]
+----
+ballmap --pinout ecp5u85pinout.csv --package CABGA554 --title "ECP5 CABGA554" --out pkg
+----
+
+Without `--pins` the picture shows the vendor's package only. Each ball shows its name, its package function (`PL11A`, `CCLK`, `GND`) and its I/O bank; balls are coloured by bank, supply, NC and reserved balls as in the board view. The legend lists the banks with their ball counts. `--same` and `--group` are an error in this view, since there are no nets to group. The Lattice file puts the four JTAG balls in a bank it calls `40`; the legend shows `bank 40` as the file says. A ball whose bank is `-` and that is not a supply, NC or reserved ball goes into the group `no bank`.
 
 === Packages
 
@@ -94,7 +113,7 @@ A group file overrides this: its nets leave the prefix groups and form one group
 
 [cols="1,4"]
 |===
-|Error |Unknown package (the message lists the file's packages); header not `PAD`; header not `ball,net`; a ball in the pin list that the package does not have; a ball listed twice; a ball of the package missing from the pin list; a net in two groups; a bad group line or colour; a net that does not fit a cell; no usable font; an unknown output format; a netlist with no pins for the reference.
+|Error |Unknown package (the message lists the file's packages); a package that is not a ball grid; `--same` or `--group` without `--pins`; header not `PAD`; header not `ball,net`; a ball in the pin list that the package does not have; a ball listed twice; a ball of the package missing from the pin list; a net in two groups; a bad group line or colour; a net that does not fit a cell; no usable font; an unknown output format; a netlist with no pins for the reference.
 |Warning |The pinout's ball set differs from the built-in layout of that package; a net on an NC or RESERVED ball (not drawn); a supply ball with no net; a group pattern that matches nothing; more than 24 groups.
 |===
 
@@ -116,7 +135,7 @@ A group file overrides this: its nets leave the prefix groups and form one group
 
 *What does not work.*
 
-* *Leaded packages (QFP, TQFP, QFN).* A pinout file with the column `TQFP144` is read, but its pins are numbers (`1` ... `144`), not letter and number, so the program draws one row of 144 cells, 10 519 units wide. That is not a package view. There is no pin-ring drawing.
+* *Leaded packages (QFP, TQFP, QFN).* A pinout file with the column `TQFP144` is read, but its pins are numbers (`1` ... `144`), not letter and number. The program refuses it with an error that names the first pin (`only ball grids (BGA) are drawn`); `--list-packages` marks it. There is no pin-ring drawing yet; leaded packages are planned after the other vendors (see `HANDOVER.adoc`).
 * *Other vendors.* Untested. A vendor's file works only if (a) it has the seven fixed columns with `PAD` first, (b) its supply balls are named with the prefixes `GND`, `VCC`, `VTT`, `VSS`, and (c) its no-connect and reserved balls are named exactly `NC` and `RESERVED`. A supply named `VDDQ`, `GNDA` (that one matches `GND`), `MGTAVCC` or `VDD` would be drawn as a signal ball when it does not match. The legend's supply entries (VCC, VCCAUX, VCCIO) are Lattice's.
 * *Other Lattice families* (MachXO3, CrossLink, iCE40, Certus): untested; they work only if their pinout CSVs have the same layout.
 * *Ball names with more than two row letters,* or with a letter after the number (some packages use `A1A`): not supported.

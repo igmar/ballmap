@@ -6,7 +6,7 @@ Written 2026-12-16 by brd-coordinator of the ionboard project, for whoever takes
 == Resume
 
 * *What:* a Rust command-line tool that draws an FPGA ball map (SVG, PNG, PDF) from a vendor pinout CSV and a `ball,net` pin list; a KiCad XML netlist can be turned into the pin list. Version 0.1.0.
-* *State:* complete for its purpose. 31 tests pass, clippy is clean (2026-12-16, rustc 1.99.1). It was moved on 2026-12-16 from `tools/ballmap` of the ionboard repository into this repository (copy; history of the four ionboard commits is *not* carried over, see below). *This repository has no commit yet.*
+* *State:* complete for its purpose. 37 tests pass, clippy is clean (2026-12-16, rustc 1.99.1). It was moved on 2026-12-16 from `tools/ballmap` of the ionboard repository into this repository (copy; history of the four ionboard commits is *not* carried over, see below). *This repository has no commit yet.*
 * *Used for:* the ionboard board's ECP5 CABGA554 map. The latest one: `ionboard-handover/ecp5u85_bg554_ball_map_main-8d36fa4.pdf` (ionboard main `8d36fa4`, 2026-12-14).
 * *Packages:* any BGA package in a Lattice-layout pinout CSV; tested on the ECP5 CABGA256, 381, 554, 756 and CSFBGA285. Leaded packages and other vendors are not supported (user guide, "Supported packages").
 * *Outside this repository, needed to run the full tests:* Lattice's pinout `ecp5u85pinout.csv` (`$BALLMAP_PINOUT`), not committed because it is vendor data.
@@ -66,8 +66,7 @@ The map the tool replaced was a hand-made `ecp5u85_bg554_ball_map_v4.pdf` (2026-
 [cols="1,3"]
 |===
 |Built-in layouts are ECP5 only |A package name is not unique across Lattice families; other families need their own entries and a family selector. The LAE5UM-45F has no pinout on disk. Regenerate with `tools/gen_known_ecp5.py` when Lattice revises a file.
-|Next steps agreed (not done) |`--list-packages` for a pinout file, a package view drawn from the pinout alone (balls coloured by bank, no pin list), a clear error for leaded packages, then other vendors (AMD's `package_pins.csv` lists I/O balls only).
-|Leaded packages |A pinout column of pin numbers draws one row of N cells. A pin-ring drawing for QFP would be a new scene.
+|Leaded packages |Refused with an error; there is no pin-ring drawing for QFP. To be supported after the other vendors (the user, 2026-12-16): see "Then: leaded packages" below.
 |Other vendors |Supply, NC and RESERVED are recognised by Lattice's names; legend and colours name VCC, VCCAUX, VCCIO. See the end of "Supported packages".
 |Net names with `/` |`ballmap netlist` cuts a net name at the last `/` (it removes the sheet path); a net whose own name contains `/` is shortened.
 |Pin list must be complete |Every ball of the package exactly once. Deliberate (design.adoc); a `--allow-missing` option would be a change of behaviour.
@@ -78,6 +77,24 @@ The map the tool replaced was a hand-made `ecp5u85_bg554_ball_map_v4.pdf` (2026-
 |License |None set in `Cargo.toml`. The code is the ionboard project's; the user decides.
 |Repository |No commit yet; `.gitignore` holds `target/`. `Cargo.lock` is to be committed (the tool is a program).
 |===
+
+== Next: the same functionality for other vendors (the user, 2026-12-16)
+
+AMD (Xilinx), Altera (Intel), Gowin and Efinix, each with: a reader for the vendor's own pinout file, `--list-packages`, the package view, the refusal of non-grid packages, and the built-in package layouts where the evidence allows. What each needs, as far as known (nothing of this is on disk except where stated):
+
+[cols="1,4"]
+|===
+|AMD (Xilinx) |`package_pins.csv` of the open-source prjxray-db lists I/O balls only (one sample on disk: xc7a35tftg256-2). Supply, ground and NC balls need AMD's package files (`<device><package>pkg.txt`, from the AMD site per device). Bank and function come from the same files.
+|Altera (Intel) |Pin-out files (XLS/XLSX) per device family on the Altera/Intel pinout page; the PDF pin lists are a second source. Not seen yet.
+|Gowin |Pinout files in the Gowin device documents (per device: UG pin lists, and the Gowin EDA package files). Not seen yet.
+|Efinix |The per-device, per-package pinout CSV from the Efinix support page (not fetched; only the packaging guide, figure of the F256 ball map, is on disk).
+|===
+
+Per vendor the method of 2026-12-16 applies (`doc/ball-naming-survey.adoc`): fetch the files with the user's yes, compare the ball sets per package name across the devices, build a layout in only where the sets agree, and test the table against every file. Keep the built-in table keyed to vendor and family (a package name is not unique). The grid and drawing code is vendor-neutral; the work is the reader (file layout, function names for supply, NC and reserved) and the supply colours and legend text in `scene.rs`.
+
+== Then: leaded packages (the user, 2026-12-16)
+
+After the four vendors above: packages with pins around the edge (TQFP, LQFP, QFP and the like; the Lattice file already has `TQFP144`, the Efinix guide has 100- and 144-lead LQFP). What changes: the grid model (a ball name is row letters plus a column number) gives way to a pin ring, so the scene needs a second layout: four sides, pin 1 marker, pin numbers counted counter-clockwise from pin 1, cells as short bars or squares around a body outline, and the legend as now. The pinout readers already give the data (pin number to function and bank); `grid_error` in `src/cells.rs` is the check that now refuses them and `--list-packages` already marks them as not a ball grid. The side counts follow from the pin count for the usual square packages (144 = 4 x 36); a non-square package would need the count per side from the data or from a built-in table, as for the ball grids.
 
 == Moving it out of ionboard
 
