@@ -1,0 +1,48 @@
+= ballmap
+:toc:
+
+Draws an FPGA *ball map*: a top view of a ball-grid-array (BGA) package, one cell per ball, each cell showing the ball name, the board net on it and the package function. One drawing, three outputs: SVG, PNG and PDF.
+
+It was written for the ionboard PCB project (a Lattice ECP5 LFE5U-85F on a CABGA554 package) to check a schematic's pin assignment by eye. It reads two plain files and has no built-in device data.
+
+== Quick start
+
+[source,sh]
+----
+cargo build --release          # target/release/ballmap
+target/release/ballmap \
+  --pinout examples/tiny-pinout.csv --package TINY15 \
+  --pins examples/tiny-pins.csv --same examples/tiny-groups.txt \
+  --title "Tiny example" --out tiny
+----
+
+This writes `tiny.svg`, `tiny.png` and `tiny.pdf`. For a real board:
+
+[source,sh]
+----
+kicad-cli sch export netlist --format kicadxml -o board.xml board.kicad_sch
+ballmap netlist board.xml --ref U301 --out pins.csv
+ballmap --pinout ecp5u85pinout.csv --package CABGA554 --pins pins.csv \
+        --title "ECP5 CABGA554" --out map
+----
+
+== Documents
+
+[cols="1,3"]
+|===
+|`doc/user-guide.adoc` |Commands, options, output, colours, groups, warnings and errors, supported packages, glossary.
+|`doc/input-formats.adoc` |The three input files in detail: the vendor pinout CSV, the `ball,net` pin list, the KiCad XML netlist; the group file; the cells file written by `--cells`.
+|`doc/design.adoc` |How the program is built: modules, the drawing layout, fonts, checks.
+|`HANDOVER.adoc` |State, history, decisions, known limits and open items, for whoever takes the tool over.
+|`examples/` |A made-up four-by-four package with pin list and group file; it needs no vendor file.
+|===
+
+== Requirements
+
+* Rust (built with 1.99; edition 2021) and the crates in `Cargo.lock`.
+* A system sans-serif font: the first installed of Helvetica, Arial, Liberation Sans, DejaVu Sans. None installed is an error (the PNG and PDF would have no text).
+* For `cargo test` only: the Lattice ECP5 pinout CSV (see `HANDOVER.adoc`), and `pdfinfo`, `pdftotext`, `pdffonts` from poppler-utils.
+
+== Status
+
+Version 0.1.0. All 27 tests pass and `cargo clippy --all-targets` is clean (2026-12-16). Tested on Lattice ECP5 pinout files only; see "Supported packages" in the user guide for what that means.

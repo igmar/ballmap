@@ -1,0 +1,64 @@
+= ballmap design
+:toc:
+
+How the program is built, for someone who changes it. The user's view is in xref:user-guide.adoc[user-guide.adoc].
+
+== Flow
+
+----
+vendor pinout CSV --> pinout::read_pinout --> Package (ball -> function, bank, dual)
+pin list CSV      --> pins::read_pins     --> ball -> net   (checked against the Package)
+                              |
+                  cells::build_cells  --> Vec<Cell> + warnings   (kind of every ball)
+                              |
+ --same / --group --> groups::colourise --> Colouring (group of every used ball, legend data)
+                              |
+                  scene::build_scene  --> Scene (rectangles, hatches, text; one list)
+                     |           |            |
+                svg::write_svg  png::svg_to_png  pdf::svg_to_pdf
+----
+
+`netlist::netlist_to_pins` is a separate path: KiCad XML in, pin list CSV out.
+
+== Modules (`src/`)
+
+[cols="1,4"]
+|===
+|`main.rs` |Command line (clap): the draw command and the `netlist` subcommand; reads the files; prints warnings and the final count; writes the outputs.
+|`pinout.rs` |Reads the vendor CSV for one package. Seven fixed leading columns; the package is found by header name. Returns `Package`.
+|`pins.rs` |Reads `ball,net`; checks it covers the package exactly.
+|`cells.rs` |The `Cell` (ball, net, function, `Kind`) and the grid helpers: `split_ball`, `row_sequence` (JEDEC letters), `row_labels`, `max_col`, `no_ball_count`, `cells_csv`. The kind rules (`is_power`, NC, RESERVED) live here.
+|`groups.rs` |Group files (`parse_same`, `parse_group_arg`), the glob (`*`, `?`), default prefix groups, the 24-colour palette, `colourise`.
+|`scene.rs` |The layout: constants (cell 65, pitch 68.4, origin 70/215), text fitting (`wrap_net`, `fit_net`), page size (`page_for`), the legend and the notes. Builds one `Scene`.
+|`svg.rs` |Writes the `Scene` as SVG text.
+|`png.rs`, `pdf.rs` |Render that SVG text with resvg and svg2pdf. Each checks that the SVG names the font it will use.
+|`font.rs` |Picks the one font family; measures text width for the layout.
+|`netlist.rs` |KiCad XML to pin list (roxmltree).
+|`lib.rs` |Exports the modules; the tests use them directly.
+|===
+
+== Decisions worth knowing
+
+* *One scene, three writers.* The picture is built once as a list of items; SVG is written from it, and PNG and PDF are made from the SVG text. So the three outputs cannot differ in layout. The price: PNG and PDF need the SVG's font to be present on the machine, which is why the font choice is explicit and one family serves all three.
+* *Nothing built in about devices.* Package data comes from the vendor file at run time. The only vendor knowledge in the code is the naming rule for supply, NC and reserved balls (`cells.rs`) and the supply colours and legend text (`scene.rs`).
+* *Every grid row is drawn* from the first to the last row that has a ball, including empty ones; empty positions are `NO BALL`. The page follows the grid (`page_for`) instead of being fixed.
+* *Text is measured, not guessed.* Net names are wrapped at underscores with real font metrics; the size shrinks only when one piece is too wide. A name that cannot fit is an error, never a clipped label.
+* *Colours are stable.* Groups take palette colours in reading order of the grid, so the same board gives the same colours on every run.
+* *Strict inputs.* The pin list must list every ball of the package exactly once. A missing or extra ball is an error because a silently incomplete map is worse than none.
+
+== Tests
+
+`cargo test` runs 27 tests.
+
+* `src/*` unit tests (4): the glob, the prefixes, the group file parser, the netlist reader.
+* `tests/example.rs` (4): the made-up example in `examples/`; needs no vendor file.
+* `tests/golden.rs` (19): need the Lattice ECP5U-85 pinout. They compare the cells of the ionboard v4 map (`tests/golden/v4_pins.csv` to `v4_cells.csv`, main `9a3ca93` of the ionboard repository, 2026-11-20), plant a swapped net and check it is named, check counts and the grid, that SVG, PNG and PDF agree in size and font, that every cell's text is in the PDF and fits its cell, that a truncated net is caught, that a CABGA756 grid fits its page, and that bad inputs give errors that name the item.
+
+The vendor file is found through `BALLMAP_PINOUT`, else `$HOME/projects/msxdoc/fpga/lattice/ecp5/ecp5u85pinout.csv`. A missing file fails the tests; it never skips them. The PDF tests call `pdfinfo`, `pdftotext` and `pdffonts` (poppler-utils). `cargo clippy --all-targets` should stay clean.
+
+== Changing it
+
+* *A new package column in the same vendor file:* nothing to do.
+* *A new output format:* add a writer that takes the SVG text or the `Scene`, add its name to the check in `main.rs`, and add a test that its text equals the cells' text (see `pdf_has_one_page_and_all_cell_text`).
+* *A new cell kind or colour:* `Kind` and `fill_for` and the legend in `scene.rs`, `cells_csv` code, then the golden files.
+* *Another vendor:* see the end of "Supported packages" in the user guide; add a fixture with a small made-up file of that vendor's layout, as `examples/tiny-pinout.csv` does for Lattice's.

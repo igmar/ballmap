@@ -1,0 +1,3 @@
+# one group per line: name: net, net ... [@RRGGBB]
+mem: SDRAM_*
+link: LINK_*, CFG_SCK @ff8000

@@ -1,0 +1,123 @@
+= ballmap input formats
+:toc:
+
+Everything ballmap reads is plain text. This document says exactly what is accepted, what is checked and what the error is. Terms are in the glossary of the user guide.
+
+== 1. The vendor pinout (`--pinout`)
+
+A CSV file that lists every pad of the device and, in one column per package, the ball that carries it. The reader was written for Lattice's ECP5 pinout files (for example `ecp5u85pinout.csv`); any file with the same layout works. Nothing is built into the program.
+
+Layout (the Lattice file, abridged):
+
+----
+# Pin Out For ECP5U-85,,,,,,,,,,
+# Revision 1.0,,,,,,,,,,
+"# Revised Nov. 2, 2015",,,,,,,,,,
+,,,,,,,,,,
+PAD,Pin/Ball Function,Bank,Dual Function,Differential,High Speed,DQS,CABGA756,CABGA554,CABGA381,CSFBGA285
+1,NC,-,-,-,-,-,-,-,-,-
+6,PL11A,7,ULC_GPLL0T_IN,True_OF_PL11B,TRUE,LDQ17,C5,C2,A4,C12
+----
+
+Rules, as the reader (`src/pinout.rs`) applies them:
+
+* *Dropped before parsing:* empty lines, lines that start with `#` or `"#`, and lines that hold only commas.
+* *Header:* the first remaining line. Its first field must be exactly `PAD`, otherwise the error is `pinout: header must start with PAD`.
+* *Fixed columns:* the first seven columns are fixed. Column 1 (counting from 0) is the *package function* (`PL11A`, `GND`, `VCCIO7`, `NC`, ...), column 2 the *bank*, column 3 the *dual function*. Columns 4 to 6 (differential, high speed, DQS) are ignored. The program reads the bank and dual function but does not draw them.
+* *Package columns:* from column 7 on, each header names a package (`CABGA554`). `--package` must equal one of those names exactly (case-sensitive). An unknown name is an error that lists the names the file has.
+* *Other columns:* any column after the package columns that is not the chosen one is ignored (the ionboard working copy has an extra `NEWMSX_PORT` column).
+* *Ball cell:* in the chosen package's column, an empty field or `-` means "this pad has no ball in this package"; the row is skipped. Anything else is the ball name, whitespace trimmed.
+* *Duplicates:* a ball name that appears twice in the chosen column is an error that names the ball and the data row.
+* *Rows are not required to be in order;* the grid is derived from the ball names.
+
+=== How a package function is read
+
+The function decides the cell's kind (the colour and what is printed). The test is on the text, case-sensitive:
+
+[cols="2,3,3"]
+|===
+|Function |Kind |Shown as
+|starts with `GND`, `VCC`, `VTT` or `VSS` |power |its category: `GND`, `VCC`, `VCCAUX`, `VCCIO0` ... ; `VSS...` is shown as `GND`
+|exactly `NC` |vendor NC |white cell; no net drawn
+|exactly `RESERVED` |reserved |light grey cell; no net drawn
+|anything else, pin list net empty |unused I/O |pale yellow
+|anything else, pin list net present |used (signal) |coloured by group
+|===
+
+So the program recognises another vendor's file only if its supply balls are named with those prefixes and its columns follow the layout above. See "Supported packages" in the user guide.
+
+=== Ball names and the grid
+
+A ball name is the row letters followed by the column number: `A2`, `AF26`. The grid is drawn from these names:
+
+* The *columns* run from 1 to the largest column number in the package.
+* The *rows* follow JEDEC letter order, skipping I, O, Q, S, X, Z: A to H, J to N, P, R, T to W, Y, then AA, AB, ... (two letters at most). Every row from the first to the last row that has a ball is drawn, empty rows included (the CABGA554 has empty rows G and Y). A grid position without a ball is drawn as `NO BALL`.
+* A package whose rows use letters outside that order (for example a row `I`) falls back to drawing only the rows that have balls.
+
+== 2. The pin list (`--pins`)
+
+A CSV with the header `ball,net`: which board net is on which ball.
+
+----
+ball,net
+A2,SDRAM_RAS_N
+A3,-
+B2,GND
+----
+
+* *Header:* the first field of the first line must be `ball` (case-sensitive, whitespace trimmed). The second column may carry any heading. Further columns are ignored.
+* *Rows:* the ball name, then the net name. `-` or an empty net means *unconnected*. Blank lines (an empty ball field) are skipped. A net name with a comma must be quoted in the usual CSV way.
+* *Every ball of the package must be listed exactly once.* A ball that is not in the package is an error (`pin list line N: ball X is not in package P`); a ball listed twice is an error; a ball of the package that is missing is an error that names the first five.
+* *Net names* are used as written. They are not changed, and they are matched case-sensitively by the group patterns.
+* *Warnings,* not errors: a net on a ball whose function is `NC` or `RESERVED` (the net is not drawn); a supply ball with no net.
+
+A pin list can be written by hand or produced from a KiCad netlist (next section).
+
+== 3. The KiCad XML netlist (`ballmap netlist FILE --ref REF`)
+
+Input: the file `kicad-cli sch export netlist --format kicadxml` writes. The command reads it and writes the pin list of one component.
+
+* *`--ref`:* the reference designator of the FPGA, for example `U301`. Every `node` in every `net` whose `ref` attribute equals it gives one row: the node's `pin` is the ball, the net's `name` the net.
+* *Net names:* the sheet path is removed: `/sheet/SDRAM_D0` becomes `SDRAM_D0` (everything up to the last `/`). A net name that itself contains `/` is therefore cut at the last one.
+* *Unconnected:* a net whose name starts with `unconnected-` is written as `-`.
+* *Output:* `ball,net`, sorted by ball name as text, to `--out` or standard output. A net name with a comma is quoted.
+* *Error:* if the reference has no pins in the netlist, `netlist has no pins for reference U9`. A reference with fewer pins than the package (a part that is split over several symbols and was not fully placed) shows up later as "pin list lacks N ball(s)".
+
+The netlist's pin names must be the ball names (`A2`), as KiCad's BGA symbols have them.
+
+== 4. The group file (`--same`) and `--group`
+
+By default every signal ball is coloured by the letters its net name starts with (see the user guide). A group file overrides that: nets that belong together get one colour and one legend entry.
+
+----
+# a comment
+mem:  SDRAM_*
+link: LINK_*, CFG_SCK @ff8000
+----
+
+* One group per line: `name: pattern, pattern, ... [@RRGGBB]`. Blank lines and lines starting with `#` are ignored.
+* *Patterns* are matched against the whole net name, case-sensitively. `*` matches any run of characters (also none), `?` exactly one. There are no other special characters.
+* *Colour:* an optional `@RRGGBB` (hexadecimal, with or without `#`) at the end of the line. Without one the group takes the next colour of the palette.
+* `--same FILE` reads such a file; `--same -` reads standard input. It may be given more than once.
+* `--group "name=pattern,pattern [@RRGGBB]"` is one group on the command line, with `=` in place of `:`.
+* *Checks:* a net that matches two groups is an error that names both. A pattern that matches no net is a warning. A group line with no name or no pattern is an error.
+* Only signal (used) balls are coloured by groups; supply, NC, reserved and unused balls keep their fixed colours.
+
+== 5. The cells file (`--cells FILE`, an output)
+
+Not an input, but the form in which the program's own view of the board can be saved and compared: `ball,net,function,kind`, one line per ball, in ball-name order.
+
+----
+ball,net,function,kind
+A1,GND,GND,pwr
+A2,SDRAM_DQ0,PL2A,used
+B2,,PT4B,unused
+B4,,NC,nc
+C3,,RESERVED,res
+----
+
+* `kind` is one of `pwr`, `nc`, `res`, `unused`, `used`.
+* `function` is the category for a supply ball (`VSS` is written `GND`), otherwise the package function.
+* The net of an NC or RESERVED ball is empty, whatever the pin list said.
+
+The repository's golden test (`tests/golden/v4_cells.csv`) is such a file.

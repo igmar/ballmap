@@ -1,0 +1,133 @@
+= ballmap user guide
+:toc:
+
+== What it does
+
+`ballmap` turns two files into a picture of a BGA package seen from above: the vendor's list of which pad is on which ball (the *pinout*), and your list of which board net is on which ball (the *pin list*). Every ball is a cell showing the ball name, the net and the package function. Cells are coloured by kind and by signal group, and a legend counts them. Its purpose is to check an FPGA's pin assignment by eye and to hand the result to people who do not open the schematic.
+
+The input formats are in xref:input-formats.adoc[input-formats.adoc]. The program's structure is in xref:design.adoc[design.adoc].
+
+== Commands
+
+=== Draw
+
+[source,sh]
+----
+ballmap --pinout FILE --package NAME --pins FILE [options]
+----
+
+[cols="2,5"]
+|===
+|`--pinout FILE` |The vendor pinout CSV (required).
+|`--package NAME` |The package column to use, for example `CABGA554` (required). Case-sensitive.
+|`--pins FILE` |The pin list CSV `ball,net` (required).
+|`--out BASE` |Output base name. Writes `BASE.svg`, `BASE.png`, `BASE.pdf`. Without `--out` nothing is drawn, but the files are still read and checked, warnings are printed and `--cells` is written.
+|`--formats LIST` |Which outputs, comma separated: `svg`, `png`, `pdf`. Default all three. Any other word is an error.
+|`--title TEXT` |Title at the top of the page. Default `Ball map`.
+|`--same FILE` |A group file (see input formats, section 4); `-` is standard input. Repeatable.
+|`--group "name=pat,pat [@RRGGBB]"` |One group on the command line. Repeatable.
+|`--cells FILE` |Also write the cell data (`ball,net,function,kind`).
+|`--version`, `--help` |As usual.
+|===
+
+Warnings go to standard error, one per line, `warning: ...`. The last line is always `N balls, M without ball` (the number of balls drawn and of grid positions with no ball). Any error stops the program with a message on standard error and a non-zero exit status; nothing is written for the outputs in that case, except that `--cells` may already have been written.
+
+=== Netlist
+
+[source,sh]
+----
+ballmap netlist FILE.xml --ref U301 [--out pins.csv]
+----
+
+Reads a KiCad XML netlist and writes the pin list of one component (default: standard output). Details in input formats, section 3. To make the netlist:
+
+[source,sh]
+----
+kicad-cli sch export netlist --format kicadxml -o board.xml board.kicad_sch
+----
+
+== What is drawn
+
+*Page.* One page. A cell is 65 by 65 units with 68.4 pitch; the page is as wide as the grid plus the legend (CABGA554: 2448 by 2010) and grows with the grid. The PDF page has the same size in points. The text in the PDF stays text (fonts embedded), so it can be searched and copied.
+
+*Cell.* Top left, the ball name in bold; below it the net (wrapped at underscores); bottom, the package function in small type. A supply ball shows its category (`GND`, `VCC`, `VCCAUX`, `VCCIO3`) in place of the function, with its net below it when that differs.
+
+*Rows and columns* are labelled on the left and top, as in the vendor pinout, seen from above the package.
+
+*Text fit.* A net name is wrapped at its underscores by measured width; the font shrinks, down to 4 units, only when a single piece between underscores is too wide for the cell. A net that does not fit even then is an error that names the ball.
+
+*Font.* One font for all three outputs: the first installed of Helvetica, Arial, Liberation Sans, DejaVu Sans. The SVG names that family; it is the reader's own font that draws it. None installed is an error.
+
+=== Colours
+
+[cols="2,3"]
+|===
+|NO BALL |dark, hatched: a grid position where the package has no ball
+|GND |grey
+|VCC |red
+|VCCAUX |purple
+|VCCIO (all banks) |orange
+|other supply (for example VTT) |light red
+|UNUSED I/O |pale yellow: a valid I/O ball with no net
+|RESERVED |light grey; leave open
+|VENDOR NC |white: the package function is `NC`
+|signal ball |one colour per group
+|===
+
+*Signal groups.* Without a group file, the group of a ball is the letters of its net name before the first underscore or digit, upper-cased: `SDRAM_RAS_N` and `SDRAM_DQ3` are both `SDRAM`. A net with no such prefix (`GND`, `+3V3`, `VBUS...`) uses the prefix of the ball's package function instead, so a configuration pin strapped to ground (`CFG_1` on `GND`) is coloured as `CFG`. Colours come from a 24-colour palette in reading order (rows top to bottom, then columns), so they are the same on every run. A 25th group is a warning: colours repeat; give colours in the group file.
+
+A group file overrides this: its nets leave the prefix groups and form one group with the colour you give.
+
+*Legend.* One line per kind and per group, each with its ball count, then nine notes that explain the colours. The notes and the supply colours use Lattice's names (VCC, VCCAUX, VCCIO); see below.
+
+== Warnings and errors
+
+[cols="1,4"]
+|===
+|Error |Unknown package (the message lists the file's packages); header not `PAD`; header not `ball,net`; a ball in the pin list that the package does not have; a ball listed twice; a ball of the package missing from the pin list; a net in two groups; a bad group line or colour; a net that does not fit a cell; no usable font; an unknown output format; a netlist with no pins for the reference.
+|Warning |A net on an NC or RESERVED ball (not drawn); a supply ball with no net; a group pattern that matches nothing; more than 24 groups.
+|===
+
+== Supported packages
+
+*What works (tested).* Any package that is a column of a Lattice-layout pinout CSV and whose balls are named by letters and numbers. These were run on 2026-12-16 with the files under `msxdoc/fpga/lattice/ecp5/`, on a pin list with every ball unconnected:
+
+[cols="2,2,3"]
+|===
+|Package |File |Result
+|CABGA554 |ECP5U-85 |554 balls, 122 empty positions, 26 rows; also covered by the test suite (golden cells, text fit, PDF content)
+|CABGA756 |ECP5U-85 |756 balls, 268 empty positions; covered by a layout test
+|CABGA381 |ECP5U-85 |381 balls, 19 empty positions; drawn, not compared with a reference
+|CSFBGA285 |ECP5U-85 |285 balls, 39 empty positions; drawn, not compared
+|CABGA256 |ECP5U-45 |256 balls, full grid; drawn, not compared
+|===
+
+"Drawn, not compared" means: the program ran without error and produced a page of the size the grid predicts; nobody has looked at the result against the vendor's package drawing.
+
+*What does not work.*
+
+* *Leaded packages (QFP, TQFP, QFN).* A pinout file with the column `TQFP144` is read, but its pins are numbers (`1` ... `144`), not letter and number, so the program draws one row of 144 cells, 10 519 units wide. That is not a package view. There is no pin-ring drawing.
+* *Other vendors.* Untested. A vendor's file works only if (a) it has the seven fixed columns with `PAD` first, (b) its supply balls are named with the prefixes `GND`, `VCC`, `VTT`, `VSS`, and (c) its no-connect and reserved balls are named exactly `NC` and `RESERVED`. A supply named `VDDQ`, `GNDA` (that one matches `GND`), `MGTAVCC` or `VDD` would be drawn as a signal ball when it does not match. The legend's supply entries (VCC, VCCAUX, VCCIO) are Lattice's.
+* *Other Lattice families* (MachXO3, CrossLink, iCE40, Certus): untested; they work only if their pinout CSVs have the same layout.
+* *Ball names with more than two row letters,* or with a letter after the number (some packages use `A1A`): not supported.
+* *Packages drawn from below,* mirrored views and depopulated areas that the vendor lists with a ball: not handled; the picture is always top view with column 1 on the left.
+
+To add a vendor, the places to change are `src/pinout.rs` (the file layout), `is_power` and `power_category` in `src/cells.rs` (the name rules), and the supply colours and legend in `src/scene.rs`.
+
+== Glossary
+
+[cols="1,4"]
+|===
+|Ball |One solder ball on the underside of a BGA package. Named by a row letter and a column number (`A2`).
+|BGA |Ball grid array: a chip package with its connections as a grid of balls.
+|Bank |A group of I/O balls that share one supply voltage (an FPGA term).
+|Cell |One square of the drawing: one ball, or one empty grid position.
+|Group |A set of nets that get one colour and one legend line.
+|NC |No connect: a ball the vendor says is not connected inside the package.
+|Net |A named electrical connection on the board (`SDRAM_RAS_N`).
+|Netlist |The file a schematic tool writes that lists every net and the component pins on it.
+|Package function |What the vendor says the ball is: a supply (`GND`, `VCCIO3`), an I/O pad (`PL11A`), a configuration pin (`CCLK`), `NC`, `RESERVED`.
+|Pin list |The `ball,net` CSV: which net is on which ball.
+|Pinout |The vendor's CSV of pads and their balls in every package.
+|Supply ball |A ball that carries power or ground.
+|===
