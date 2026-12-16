@@ -2,11 +2,12 @@
 """Writes src/known.rs: the ball layouts of the BGA packages, from the vendors' pinout files.
 
 Usage: python3 -I tools/gen_known.py OUT.rs [--min-devices N] [--lattice FILE.csv ...] [--amd FILE.txt ...]
-                                          [--altera FILE.txt|.xls|.xlsx ...]
+                                          [--altera FILE.txt|.xls|.xlsx ...] [--gowin FILE.xlsx ...]
 
 Lattice files are the pinout CSVs (one column per package); AMD files are the ASCII package files (one device
 and package per file, e.g. xc7a35tftg256pkg.txt); Altera files are the pin-out tables (.txt, .xls, or the MAX 10
-.xlsx with one sheet per package). Leaded packages are skipped, and so is a package that fewer than N devices
+.xlsx with one sheet per package); Gowin files are the pinout workbooks (a `Pin List` sheet, a column per
+package). Leaded packages are skipped, and so is a package that fewer than N devices
 (default 2) carry. A package name must give the same ball set in every file of its vendor and family; otherwise
 the script stops. Rows run from the first to the
 last row of the JEDEC lettering, empty rows included; each row is a string of `o` (ball) and `.` (no ball),
@@ -105,6 +106,34 @@ def read_altera(path):
     return ("Altera", family), out
 
 
+def read_gowin(path):
+    import openpyxl
+    wb = openpyxl.load_workbook(path, read_only=True)
+    ws = wb["Pin List"]
+    rows = [[norm(c) if c is not None else "" for c in r] for r in ws.iter_rows(values_only=True)]
+    hi = next(i for i, r in enumerate(rows) if r and r[0] == "Pin Name")
+    note = lambda t: re.sub(r"\[.*?\]", "", t).strip()
+    head = rows[hi]
+    first = next((i + 1 for i, c in enumerate(head) if note(c).startswith("Differential Pair")), 5)
+    out = {}
+    for i, c in enumerate(head):
+        name = note(c)
+        if i < first or not name or name in ("LVDS", "X16"):
+            continue
+        balls = set()
+        for r in rows[hi + 1:]:
+            if not r[0] or len(r) <= i:
+                continue
+            cell = note(r[i].split("(")[0])
+            if not cell or cell in ("GND", "-"):
+                continue
+            head_ = cell.split("_")[0]
+            balls.add(head_ if GRID.fullmatch(head_) else cell)
+        if balls and all(GRID.fullmatch(b) for b in balls):
+            out[name] = balls
+    return ("Gowin", "GW1N/GW2A"), out
+
+
 def main():
     args = sys.argv[1:]
     out_path, files, mode, min_devices = args[0], [], None, 2
@@ -112,13 +141,13 @@ def main():
     for a in it:
         if a == "--min-devices":
             min_devices = int(next(it))
-        elif a in ("--lattice", "--amd", "--altera"):
+        elif a in ("--lattice", "--amd", "--altera", "--gowin"):
             mode = a
         else:
             files.append((mode, a))
     seen = {}  # (vendor, family, package) -> (balls, first file, count)
     for mode, f in files:
-        key, pkgs = {"--lattice": read_lattice, "--amd": read_amd, "--altera": read_altera}[mode](f)
+        key, pkgs = {"--lattice": read_lattice, "--amd": read_amd, "--altera": read_altera, "--gowin": read_gowin}[mode](f)
         for name, balls in pkgs.items():
             k = key + (name,)
             if k in seen and seen[k][0] != balls:

@@ -5,6 +5,7 @@ pub mod cells;
 pub mod font;
 pub mod known;
 pub mod packages;
+pub mod gowin;
 pub mod groups;
 pub mod netlist;
 pub mod pdf;

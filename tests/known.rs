@@ -85,3 +85,18 @@ fn counts_of_the_known_altera_packages() {
     // Packages seen in one device file only are not built in.
     assert!(packages::find(Vendor::Altera, "F324").is_none() && packages::find(Vendor::Altera, "U324").is_none());
 }
+
+#[test]
+fn counts_of_the_known_gowin_packages() {
+    let want = [("MG160", 160, 36), ("UG169", 169, 0), ("MG196", 196, 0), ("PG256", 256, 0), ("UG324", 324, 0), ("PG484", 484, 0)];
+    for (name, balls, empty) in want {
+        let k = packages::find(Vendor::Gowin, name).unwrap_or_else(|| panic!("{name} not built in"));
+        assert_eq!(packages::balls(k).len(), balls, "{name} balls");
+        assert_eq!(packages::empty_positions(k), empty, "{name} empty positions");
+    }
+    // MG160 is a 14 x 14 array with an empty 6 x 6 centre (rows E to K, columns 5 to 10).
+    let b = packages::balls(packages::find(Vendor::Gowin, "MG160").unwrap());
+    assert!(b.contains("A1") && b.contains("P14") && !b.contains("G7") && !b.contains("K8") && b.contains("L8"));
+    // Packages seen in one device file only are not built in; the same name in two vendors is two entries.
+    assert!(packages::find(Vendor::Gowin, "UG256").is_none() && packages::find(Vendor::Gowin, "MG100").is_none());
+}

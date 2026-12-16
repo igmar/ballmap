@@ -6,6 +6,7 @@ pub enum Vendor {
     Lattice,
     Amd,
     Altera,
+    Gowin,
 }
 
 /// The class of a ball, from the vendor's name for its function.
@@ -24,14 +25,23 @@ impl Vendor {
             Vendor::Lattice => "Lattice",
             Vendor::Amd => "AMD",
             Vendor::Altera => "Altera",
+            Vendor::Gowin => "Gowin",
         }
     }
 
     /// Legend label of the core supply.
     pub fn core_label(self) -> &'static str {
         match self {
-            Vendor::Lattice => "VCC",
+            Vendor::Lattice | Vendor::Gowin => "VCC",
             Vendor::Amd | Vendor::Altera => "VCCINT",
+        }
+    }
+
+    /// Legend label of the auxiliary supply.
+    pub fn aux_label(self) -> &'static str {
+        match self {
+            Vendor::Gowin => "VCCX",
+            _ => "VCCAUX",
         }
     }
 
@@ -40,7 +50,7 @@ impl Vendor {
         match self {
             Vendor::Lattice => "VCCIO",
             Vendor::Amd => "VCCO",
-            Vendor::Altera => "VCCIO",
+            Vendor::Altera | Vendor::Gowin => "VCCIO",
         }
     }
 
@@ -49,6 +59,7 @@ impl Vendor {
             Vendor::Lattice => classify_lattice(function),
             Vendor::Amd => classify_amd(function),
             Vendor::Altera => classify_altera(function),
+            Vendor::Gowin => classify_gowin(function),
         }
     }
 }
@@ -84,6 +95,22 @@ fn classify_amd(f: &str) -> Class {
         Class::Power("MGTAVTT".into())
     } else if f.starts_with("RSVD") {
         Class::Reserved
+    } else {
+        Class::Signal
+    }
+}
+
+/// Gowin: `VSS` ground; `VCC` core, `VCCX` auxiliary, `VCCIO0` ... I/O supplies; `NC` no-connect; everything else
+/// (the pad names `IOB10A/GCLKT_5`) a signal.
+fn classify_gowin(f: &str) -> Class {
+    if f == "NC" {
+        Class::Nc
+    } else if f.starts_with("VSS") || f.starts_with("GND") {
+        Class::Power("GND".into())
+    } else if f.starts_with("VCCIO") || f == "VCCX" || f == "VCC" {
+        Class::Power(f.to_string())
+    } else if f.starts_with("VCC") {
+        Class::Power(strip_suffix_alpha(f).to_string())
     } else {
         Class::Signal
     }
@@ -135,6 +162,18 @@ mod tests {
         assert_eq!(c("RESERVED_INPUT"), Class::Reserved);
         assert_eq!(c("nCONFIG"), Class::Signal);
         assert_eq!(c("DIFFIO_L1p"), Class::Signal);
+    }
+
+    #[test]
+    fn gowin_rules() {
+        let c = |f| Vendor::Gowin.classify(f);
+        assert_eq!(c("VSS"), Class::Power("GND".into()));
+        assert_eq!(c("VCC"), Class::Power("VCC".into()));
+        assert_eq!(c("VCCX"), Class::Power("VCCX".into()));
+        assert_eq!(c("VCCIO3"), Class::Power("VCCIO3".into()));
+        assert_eq!(c("NC"), Class::Nc);
+        assert_eq!(c("IOB10A/GCLKT_5"), Class::Signal);
+        assert_eq!(c("IOT5A/MODE0"), Class::Signal);
     }
 
     #[test]

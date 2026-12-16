@@ -162,3 +162,34 @@ Result:
 * *Leaded E144:* pin numbers 1 to 144 in every file; the pin sets agree (a spreadsheet stores `1` as `1.0`, which the reader normalises).
 
 Limits: the claim rests on 2 to 5 devices per package (Lattice 3 to 10, AMD 3 to 5); packages seen in one device file only (F324, M256, and MAX 10's U324 and V36) are not built in; EP4CE115 and the other MAX 10 devices were not seen. MAX 10 is a different family and has one file, so no MAX 10 layout is built in. Cyclone V, Arria and Stratix files were not seen and may use other layouts.
+
+== Validation, part 6 (2026-12-16): Gowin GW1N and GW2A
+
+Gowin's pinout files are behind a Gowin login, so the user downloaded them by hand into `/home/igmar/projects/msxdoc/fpga/gowin/`: the workbooks of GW1N-1 (UG107), GW1N-4 (UG105), GW1N-9 (UG114), GW1NR-9 (UG803), GW1NS-4/4C (UG824, twice, byte-identical), GW2A-18 (UG110), GW2A-55 (UG113) and GW2AR-18 (UG115), and some PDFs of the same pinouts (not read). The files are Gowin's data and are not committed here.
+
+Two table layouts: the GW1N family (`BANK` in the third column, packages after `Differential Pair` and the `LVDS` and `X16` columns) and the GW2A family (an extra `DQS` column, packages after `LVDS[3]`). The reader finds its columns by header name (`doc/input-formats.adoc` 1d).
+
+Ball grids by package (rows in the JEDEC order, columns from 1; all letters are in the JEDEC order):
+
+[cols="1,1,3,2"]
+|===
+|Package |Balls |Grid |Devices
+|PG256 |256 |16 x 16, full |GW1N-4, GW1N-9, GW2A-18 (one ball set)
+|MG160 |160 |14 x 14 with an empty 6 x 6 centre (36 empty) |GW1N-4, GW1N-9
+|UG169 |169 |13 x 13, full |GW1N-4, GW1N-9
+|MG196 |196 |14 x 14, full |GW1N-9, GW2A-18
+|UG324 |324 |18 x 18, full |GW2A-18, GW2A-55
+|PG484 |484 |22 x 22, full |GW2A-18, GW2A-55
+|UG332 |332 |20 x 20 with 68 empty |GW1N-9 only
+|PG1156 (GW2A-55), UG676 (GW2A-55), UG484 (GW2A-18) and the small ones (CS30, CS49, CS72, CS81X, CM64, MG64, MG100, MG132X, ...) | |full or near-full grids |one device file each
+|===
+
+Findings:
+
+* *The JEDEC lettering holds for Gowin too,* and *one ball set per package name across devices and across the GW1N and GW2A families*: the generator stops if two files disagree on a name, and it did not stop.
+* *Different names, same grid:* UG256 and PG256, CM64 and MG64, MG100 and MG100T: the name does not give the grid.
+* *Many variants of one name:* PG256 has PG256C, PG256S, PG256E, PG256M, PG256CF, PG256SF (GW2A-18 and GW1N-4): each is a separate column, a package variant with its own ball assignments; only the plain names are compared across devices.
+* *Gowin's tables mark a pad that has no ball in a package* by `GND[n]` (tied to ground inside the package), a remark in brackets in the cell (`L7(Tie to VSS by 1 kohm)`), and in `CS81X` by a `_R..` suffix and by two pads on one ball. The reader handles them.
+* GW2AR-18's workbook lists only leaded packages (QN88, EQ144, EQ176 and variants).
+
+Limits: two or three devices per built-in package; GW1NZ, GW1NSR, GW5A and GW3A were not seen; the PDFs were not read.

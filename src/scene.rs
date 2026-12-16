@@ -51,7 +51,7 @@ fn fill_for(c: &Cell, group: Option<Rgb>) -> Rgb {
         Kind::Power => match c.function.as_str() {
             "GND" => (140, 140, 140),
             f if f.starts_with("VCCIO") => (242, 158, 51),
-            f if f == "VCCAUX" || f == "MGTVCCAUX" => (166, 89, 204),
+            f if f == "VCCAUX" || f == "MGTVCCAUX" || f == "VCCX" => (166, 89, 204),
             "VCC" | "VCCINT" => (219, 64, 64),
             "VCCO" => (242, 158, 51),
             _ => (204, 128, 128),
@@ -68,9 +68,8 @@ pub const MAX_W: f64 = CW - 5.0;
 pub const LINE_STEP: f64 = 8.0;
 const MIN_SIZE: f64 = 4.0;
 
-/// Wrap a net name at underscores into lines no wider than `maxw` at `size`; a line may still be too wide
-/// when one piece alone is.
-pub fn wrap_net(n: &str, font: &Font, size: f64, maxw: f64) -> Vec<String> {
+/// Wrap one word (no spaces) at underscores into lines no wider than `maxw` at `size`.
+fn wrap_underscores(n: &str, font: &Font, size: f64, maxw: f64) -> Vec<String> {
     let mut lines = vec![];
     let mut cur = String::new();
     for p in n.split('_') {
@@ -83,6 +82,28 @@ pub fn wrap_net(n: &str, font: &Font, size: f64, maxw: f64) -> Vec<String> {
         }
     }
     lines.push(cur);
+    lines
+}
+
+/// Wrap a net name into lines no wider than `maxw` at `size`: at underscores, and, for a name made of several
+/// words (a ball that two pads share: `IOT6B/MODE0 & IOT7B/MODE2`), at the spaces first. A line may still be
+/// too wide when one piece alone is.
+pub fn wrap_net(n: &str, font: &Font, size: f64, maxw: f64) -> Vec<String> {
+    if !n.contains(' ') {
+        return wrap_underscores(n, font, size, maxw);
+    }
+    let mut lines: Vec<String> = vec![];
+    for word in n.split(' ') {
+        for piece in wrap_underscores(word, font, size, maxw) {
+            match lines.last_mut() {
+                Some(last) if font.width(&format!("{last} {piece}"), size, false) <= maxw => {
+                    last.push(' ');
+                    last.push_str(&piece);
+                }
+                _ => lines.push(piece),
+            }
+        }
+    }
     lines
 }
 
@@ -217,12 +238,12 @@ pub fn build_scene_with(cells: &[Cell], col: &Colouring, title: &str, package: &
     let mut entries: Vec<(String, usize, Rgb, bool)> = vec![("NO BALL".into(), nob, NO_BALL, true)];
     let core = |f: &str| f == "VCC" || f == "VCCINT";
     let io = |f: &str| f.starts_with("VCCIO") || f == "VCCO";
-    let aux = |f: &str| f == "VCCAUX" || f == "MGTVCCAUX";
+    let aux = |f: &str| f == "VCCAUX" || f == "MGTVCCAUX" || f == "VCCX";
     let other = pw(&|f| f != "GND" && !core(f) && !aux(f) && !io(f));
     for (l, k, c) in [
         ("GND".to_string(), pw(&|f| f == "GND"), (140, 140, 140)),
         (view.vendor.core_label().to_string(), pw(&core), (219, 64, 64)),
-        ("VCCAUX".to_string(), pw(&aux), (166, 89, 204)),
+        (view.vendor.aux_label().to_string(), pw(&aux), (166, 89, 204)),
         (view.vendor.io_label().to_string(), pw(&io), (242, 158, 51)),
         ("other supply".to_string(), other, (204, 128, 128)),
     ] {

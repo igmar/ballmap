@@ -98,6 +98,28 @@ B1<TAB>VREFB1N0<TAB>IO<TAB><TAB><TAB>D4<TAB>1<TAB> ...
 * *Leaded columns* (`E144`, `Q240`: pin numbers) are listed as not a ball grid and refused when drawn. *Ball grids* seen: F256, U256, M256, F324, F484, U484, F780, M164.
 * *Workbooks* (`.xls`, `.xlsx`, `.xlsm`, `.ods`) are read with calamine, every sheet as rows of text; a whole number in a cell is written without `.0`. Two layouts: (1) the Cyclone IV E `.xls`: the table above on a sheet whose header row starts `Bank Number` (the sheet is called `Pin List`; a header cell can name three packages, `F256/ U256/ M256`); (2) the MAX 10 `.xlsx`: one sheet per package named by its second row, `U324 | Bank Number | VREF | Pin Name/Function | Optional Function(s) | Configuration Function | Dedicated Tx/Rx Channel | ...`, one pin per row with the ball first; the bank may be `1A`, `1B`; a plain `IO` pin with no optional function shows its dedicated channel (`DIFFIO_RX_L1n`). A zip is not opened: unpack it first. The other sheets (`Revision History`, `Reference`) are ignored.
 
+== 1d. The Gowin pinout workbook
+
+Gowin publishes one workbook per device (`UG114-1.9E_GW1N-9 Pinout.xlsx`; the document is a Gowin download that needs a Gowin login). The sheet `Pin List` holds the table; the other sheets (`Version History`, `Pin Definitions`, `Bank`, `Power`, `True LVDS`) are ignored. PDFs of the same pinout are refused: use the `.xlsx`.
+
+----
+Note! [1] The pin is internally grounded. [2] LV version.
+Pin Name | Function | BANK | Configuration Function | Differential Pair | LVDS | X16 | QN48 | CM64 | ... | UG256 | PG256 | UG332 | QN60[2]
+IOB11A   | I/O      | 2    |                        | True_of_IOB11B    | True | x16 |      |      | ... | B1    | B1    | B1    | 18
+VCC      | Power    | N/A  |                        |                   |      |     | ...
+VSS      | Ground   | N/A  |
+NC       | N/A      | N/A  |
+----
+
+* *Header row:* the row whose first cell is `Pin Name` (the row above it is a note). Columns are found by their header names, not by position: the GW2A and GW2AR files have an extra `DQS` column after `Function`, which moves `BANK` and the packages one place right. The package columns are the cells after `Differential Pair`, except `LVDS` (or `LVDS[3]`) and `X16`, which are not packages; a note marker is dropped (`QN60[2]` is `QN60`).
+* *Rows:* one per pad; rows with no pin name (blank rows at the end) are skipped. `Function` is `I/O`, `Power`, `Ground` or `N/A`; the program decides by the pin name: `VSS*` ground, `VCC` core, `VCCX` auxiliary, `VCCIO<n>` I/O supplies (one colour), `NC` no-connect, everything else a signal. The pin name is shown as the function (`IOB10A/GCLKT_5`). `BANK` is the bank (`N/A`: none).
+* *Package cells:* the ball, or the pin number of a leaded package (`QN`, `LQ`, `EQ` columns: listed as not a ball grid). Empty: the pad is not bonded in this package. A trailing note marker is dropped.
+* *Remarks in a ball cell:* `L7(Tie to VSS by 1 kohm)` (the `EXTR` pin of the GW2A files) is ball `L7`: the ball is what comes before the bracket.
+* *`GND[1]`:* in a package column the pad is tied to ground inside the package and has no ball; the cell is not a ball.
+* *`D4_R13A`* (seen in `CS81X`): a ball with a suffix; the ball is the part before the underscore.
+* *Two pads on one ball* (seen in `CS81X`, ball `E5`): one ball; its function is both pad names joined with ` & `, its bank the first pad's. The cell wraps the two names at the space.
+* *Seen:* GW1N-1, GW1N-4, GW1N-9, GW1NR-9, GW1NS-4/4C, GW2A-18, GW2A-55 and GW2AR-18 (the last has leaded packages only). Other Gowin devices (GW1NZ, GW1NSR, GW5A, GW3A, ...) were not seen; their workbooks may differ. Pad names may carry a note marker (`EXTR[2]`), which is dropped.
+
 == 2. The pin list (`--pins`)
 
 A CSV with the header `ball,net`: which board net is on which ball.
