@@ -1,0 +1,103 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="943" height="512" viewBox="0 0 943 512" font-family="Liberation Sans">
+<title>Package view: the vendor's pinout alone, coloured by bank</title>
+<rect width="943" height="512" fill="#ffffff"/>
+<text x="55.00" y="48.00" font-size="22" font-weight="bold" fill="#000000">Package view: the vendor's pinout alone, coloured by bank</text>
+<text x="55.00" y="70.00" font-size="9" fill="#000000">Package TINY15, top view. Cell: ball, package function, I/O bank.</text>
+<text x="102.50" y="201.00" font-size="10" font-weight="bold" text-anchor="middle" fill="#000000">1</text>
+<text x="170.90" y="201.00" font-size="10" font-weight="bold" text-anchor="middle" fill="#000000">2</text>
+<text x="239.30" y="201.00" font-size="10" font-weight="bold" text-anchor="middle" fill="#000000">3</text>
+<text x="307.70" y="201.00" font-size="10" font-weight="bold" text-anchor="middle" fill="#000000">4</text>
+<text x="44.00" y="251.50" font-size="10" font-weight="bold" text-anchor="middle" fill="#000000">A</text>
+<rect x="70.00" y="215.00" width="65.00" height="65.00" fill="#8c8c8c" stroke="#333333" stroke-width="0.5"/>
+<text x="73.00" y="224.00" font-size="8" font-weight="bold" fill="#000000">A1</text>
+<text x="73.00" y="238.00" font-size="8" font-weight="bold" fill="#000000">GND</text>
+<rect x="138.40" y="215.00" width="65.00" height="65.00" fill="#80d9d9" stroke="#333333" stroke-width="0.5"/>
+<text x="141.40" y="224.00" font-size="8" font-weight="bold" fill="#000000">A2</text>
+<text x="141.40" y="234.00" font-size="6.6" fill="#000000">PL2A</text>
+<text x="141.40" y="276.00" font-size="6.8" fill="#262626">bank 7</text>
+<rect x="206.80" y="215.00" width="65.00" height="65.00" fill="#80d9d9" stroke="#333333" stroke-width="0.5"/>
+<text x="209.80" y="224.00" font-size="8" font-weight="bold" fill="#000000">A3</text>
+<text x="209.80" y="234.00" font-size="6.6" fill="#000000">PL2B</text>
+<text x="209.80" y="276.00" font-size="6.8" fill="#262626">bank 7</text>
+<rect x="275.20" y="215.00" width="65.00" height="65.00" fill="#f29e33" stroke="#333333" stroke-width="0.5"/>
+<text x="278.20" y="224.00" font-size="8" font-weight="bold" fill="#000000">A4</text>
+<text x="278.20" y="238.00" font-size="8" font-weight="bold" fill="#000000">VCCIO7</text>
+<text x="44.00" y="319.90" font-size="10" font-weight="bold" text-anchor="middle" fill="#000000">B</text>
+<rect x="70.00" y="283.40" width="65.00" height="65.00" fill="#66a6f2" stroke="#333333" stroke-width="0.5"/>
+<text x="73.00" y="292.40" font-size="8" font-weight="bold" fill="#000000">B1</text>
+<text x="73.00" y="302.40" font-size="6.6" fill="#000000">PT4A</text>
+<text x="73.00" y="344.40" font-size="6.8" fill="#262626">bank 0</text>
+<rect x="138.40" y="283.40" width="65.00" height="65.00" fill="#66a6f2" stroke="#333333" stroke-width="0.5"/>
+<text x="141.40" y="292.40" font-size="8" font-weight="bold" fill="#000000">B2</text>
+<text x="141.40" y="302.40" font-size="6.6" fill="#000000">PT4B</text>
+<text x="141.40" y="344.40" font-size="6.8" fill="#262626">bank 0</text>
+<rect x="206.80" y="283.40" width="65.00" height="65.00" fill="#db4040" stroke="#333333" stroke-width="0.5"/>
+<text x="209.80" y="292.40" font-size="8" font-weight="bold" fill="#000000">B3</text>
+<text x="209.80" y="306.40" font-size="8" font-weight="bold" fill="#000000">VCC</text>
+<rect x="275.20" y="283.40" width="65.00" height="65.00" fill="#ffffff" stroke="#333333" stroke-width="0.5"/>
+<text x="278.20" y="292.40" font-size="8" font-weight="bold" fill="#000000">B4</text>
+<text x="278.20" y="344.40" font-size="6.8" fill="#262626">NC</text>
+<text x="44.00" y="388.30" font-size="10" font-weight="bold" text-anchor="middle" fill="#000000">C</text>
+<rect x="70.00" y="351.80" width="65.00" height="65.00" fill="#f2cc4d" stroke="#333333" stroke-width="0.5"/>
+<text x="73.00" y="360.80" font-size="8" font-weight="bold" fill="#000000">C1</text>
+<text x="73.00" y="370.80" font-size="6.6" fill="#000000">PB6A</text>
+<text x="73.00" y="412.80" font-size="6.8" fill="#262626">bank 4</text>
+<rect x="138.40" y="351.80" width="65.00" height="65.00" fill="#f2cc4d" stroke="#333333" stroke-width="0.5"/>
+<text x="141.40" y="360.80" font-size="8" font-weight="bold" fill="#000000">C2</text>
+<text x="141.40" y="370.80" font-size="6.6" fill="#000000">PB6B</text>
+<text x="141.40" y="412.80" font-size="6.8" fill="#262626">bank 4</text>
+<rect x="206.80" y="351.80" width="65.00" height="65.00" fill="#ebebeb" stroke="#333333" stroke-width="0.5"/>
+<text x="209.80" y="360.80" font-size="8" font-weight="bold" fill="#000000">C3</text>
+<text x="209.80" y="412.80" font-size="6.8" fill="#262626">RESERVED</text>
+<rect x="275.20" y="351.80" width="65.00" height="65.00" fill="#8c8c8c" stroke="#333333" stroke-width="0.5"/>
+<text x="278.20" y="360.80" font-size="8" font-weight="bold" fill="#000000">C4</text>
+<text x="278.20" y="374.80" font-size="8" font-weight="bold" fill="#000000">GND</text>
+<text x="44.00" y="456.70" font-size="10" font-weight="bold" text-anchor="middle" fill="#000000">D</text>
+<rect x="70.00" y="420.20" width="65.00" height="65.00" fill="#e68cbf" stroke="#333333" stroke-width="0.5"/>
+<text x="73.00" y="429.20" font-size="8" font-weight="bold" fill="#000000">D1</text>
+<text x="73.00" y="439.20" font-size="6.6" fill="#000000">CCLK</text>
+<text x="73.00" y="481.20" font-size="6.8" fill="#262626">bank 8</text>
+<rect x="138.40" y="420.20" width="65.00" height="65.00" fill="#a659cc" stroke="#333333" stroke-width="0.5"/>
+<text x="141.40" y="429.20" font-size="8" font-weight="bold" fill="#000000">D2</text>
+<text x="141.40" y="443.20" font-size="8" font-weight="bold" fill="#000000">VCCAUX</text>
+<rect x="206.80" y="420.20" width="65.00" height="65.00" fill="#73cc80" stroke="#333333" stroke-width="0.5"/>
+<text x="209.80" y="429.20" font-size="8" font-weight="bold" fill="#000000">D3</text>
+<text x="209.80" y="439.20" font-size="6.6" fill="#000000">PR3A</text>
+<text x="209.80" y="481.20" font-size="6.8" fill="#262626">bank 3</text>
+<rect x="275.20" y="420.20" width="65.00" height="65.00" fill="#595959" stroke="#333333" stroke-width="0.4"/>
+<clipPath id="h1"><rect x="275.20" y="420.20" width="65.00" height="65.00"/></clipPath><path clip-path="url(#h1)" d="M210.20 485.20L275.20 420.20M215.20 485.20L280.20 420.20M220.20 485.20L285.20 420.20M225.20 485.20L290.20 420.20M230.20 485.20L295.20 420.20M235.20 485.20L300.20 420.20M240.20 485.20L305.20 420.20M245.20 485.20L310.20 420.20M250.20 485.20L315.20 420.20M255.20 485.20L320.20 420.20M260.20 485.20L325.20 420.20M265.20 485.20L330.20 420.20M270.20 485.20L335.20 420.20M275.20 485.20L340.20 420.20M280.20 485.20L345.20 420.20M285.20 485.20L350.20 420.20M290.20 485.20L355.20 420.20M295.20 485.20L360.20 420.20M300.20 485.20L365.20 420.20M305.20 485.20L370.20 420.20M310.20 485.20L375.20 420.20M315.20 485.20L380.20 420.20M320.20 485.20L385.20 420.20M325.20 485.20L390.20 420.20M330.20 485.20L395.20 420.20M335.20 485.20L400.20 420.20" stroke="#bfbfbf" stroke-width="0.6" fill="none"/>
+<text x="307.70" y="455.70" font-size="6.5" font-weight="bold" text-anchor="middle" fill="#ffffff">NO BALL</text>
+<text x="375.00" y="130.00" font-size="14" font-weight="bold" fill="#000000">Legend</text>
+<rect x="375.00" y="143.00" width="14.00" height="12.00" fill="#595959" stroke="#333333" stroke-width="0.5"/>
+<clipPath id="h2"><rect x="375.00" y="143.00" width="14.00" height="12.00"/></clipPath><path clip-path="url(#h2)" d="M363.00 155.00L375.00 143.00M368.00 155.00L380.00 143.00M373.00 155.00L385.00 143.00M378.00 155.00L390.00 143.00M383.00 155.00L395.00 143.00M388.00 155.00L400.00 143.00" stroke="#bfbfbf" stroke-width="0.6" fill="none"/>
+<text x="395.00" y="152.00" font-size="9" fill="#000000">NO BALL: 1 ball</text>
+<rect x="375.00" y="162.00" width="14.00" height="12.00" fill="#8c8c8c" stroke="#333333" stroke-width="0.5"/>
+<text x="395.00" y="171.00" font-size="9" fill="#000000">GND: 2 balls</text>
+<rect x="375.00" y="181.00" width="14.00" height="12.00" fill="#db4040" stroke="#333333" stroke-width="0.5"/>
+<text x="395.00" y="190.00" font-size="9" fill="#000000">VCC: 1 ball</text>
+<rect x="375.00" y="200.00" width="14.00" height="12.00" fill="#a659cc" stroke="#333333" stroke-width="0.5"/>
+<text x="395.00" y="209.00" font-size="9" fill="#000000">VCCAUX: 1 ball</text>
+<rect x="375.00" y="219.00" width="14.00" height="12.00" fill="#f29e33" stroke="#333333" stroke-width="0.5"/>
+<text x="395.00" y="228.00" font-size="9" fill="#000000">VCCIO: 1 ball</text>
+<rect x="375.00" y="238.00" width="14.00" height="12.00" fill="#66a6f2" stroke="#333333" stroke-width="0.5"/>
+<text x="395.00" y="247.00" font-size="9" fill="#000000">bank 0: 2 balls</text>
+<rect x="375.00" y="257.00" width="14.00" height="12.00" fill="#73cc80" stroke="#333333" stroke-width="0.5"/>
+<text x="395.00" y="266.00" font-size="9" fill="#000000">bank 3: 1 ball</text>
+<rect x="375.00" y="276.00" width="14.00" height="12.00" fill="#f2cc4d" stroke="#333333" stroke-width="0.5"/>
+<text x="395.00" y="285.00" font-size="9" fill="#000000">bank 4: 2 balls</text>
+<rect x="375.00" y="295.00" width="14.00" height="12.00" fill="#80d9d9" stroke="#333333" stroke-width="0.5"/>
+<text x="395.00" y="304.00" font-size="9" fill="#000000">bank 7: 2 balls</text>
+<rect x="375.00" y="314.00" width="14.00" height="12.00" fill="#e68cbf" stroke="#333333" stroke-width="0.5"/>
+<text x="395.00" y="323.00" font-size="9" fill="#000000">bank 8: 1 ball</text>
+<rect x="375.00" y="333.00" width="14.00" height="12.00" fill="#ebebeb" stroke="#333333" stroke-width="0.5"/>
+<text x="395.00" y="342.00" font-size="9" fill="#000000">RESERVED: 1 ball</text>
+<rect x="375.00" y="352.00" width="14.00" height="12.00" fill="#ffffff" stroke="#333333" stroke-width="0.5"/>
+<text x="395.00" y="361.00" font-size="9" fill="#000000">VENDOR NC: 1 ball</text>
+<text x="375.00" y="390.00" font-size="12" font-weight="bold" fill="#000000">Notes</text>
+<text x="375.00" y="408.00" font-size="8" fill="#000000">Package view: drawn from the vendor's pinout file alone; no board nets.</text>
+<text x="375.00" y="422.00" font-size="8" fill="#000000">Power and ground balls show their type; VSS is shown as GND; the I/O supply balls of all banks share one colour.</text>
+<text x="375.00" y="436.00" font-size="8" fill="#000000">Other balls are coloured by I/O bank; balls with no bank are grouped as 'no bank'.</text>
+<text x="375.00" y="450.00" font-size="8" fill="#000000">NO BALL is dark hatched: no physical package ball.</text>
+<text x="375.00" y="464.00" font-size="8" fill="#000000">VENDOR NC = physical ball whose package function is NC; RESERVED = ball the vendor marks RESERVED.</text>
+<text x="375.00" y="478.00" font-size="8" fill="#000000">Top view; rows and columns as in the vendor pinout.</text>
+</svg>

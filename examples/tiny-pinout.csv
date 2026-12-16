@@ -1,18 +1,23 @@
 # Made-up pinout for the examples: not a real device.
-PAD,Pin/Ball Function,Bank,Dual Function,Differential,High Speed,DQS,TINY15,TINY16,TINYQFP
-1,GND,-,-,-,-,-,A1,A1,1
-2,PL2A,7,-,True_OF_PL2B,TRUE,-,A2,A2,2
-3,PL2B,7,-,Comp_OF_PL2A,TRUE,-,A3,A3,3
-4,VCCIO7,-,-,-,-,-,A4,A4,4
-5,PT4A,0,-,-,-,-,B1,B1,5
-6,PT4B,0,-,-,-,-,B2,B2,6
-7,VCC,-,-,-,-,-,B3,B3,7
-8,NC,-,-,-,-,-,B4,B4,8
-9,PB6A,4,-,-,-,-,C1,C1,9
-10,PB6B,4,-,-,-,-,C2,C2,10
-11,RESERVED,-,-,-,-,-,C3,C3,11
-12,GND,-,-,-,-,-,C4,C4,12
-13,CCLK,8,MCLK,-,-,-,D1,D1,13
-14,VCCAUX,-,-,-,-,-,D2,D2,14
-15,PR3A,3,-,-,-,-,D3,D3,15
-16,PR3B,3,-,-,-,-,-,D4,16
+PAD,Pin/Ball Function,Bank,Dual Function,Differential,High Speed,DQS,TINY15,TINY16,TINYQFP,TINYRECT,TINYQFNEP,TINYQFN17
+1,GND,-,-,-,-,-,A1,A1,1,1,1,1
+2,PL2A,7,-,True_OF_PL2B,TRUE,-,A2,A2,2,2,2,2
+3,PL2B,7,-,Comp_OF_PL2A,TRUE,-,A3,A3,3,3,3,3
+4,VCCIO7,-,-,-,-,-,A4,A4,4,4,4,4
+5,PT4A,0,-,-,-,-,B1,B1,5,5,5,5
+6,PT4B,0,-,-,-,-,B2,B2,6,6,6,6
+7,VCC,-,-,-,-,-,B3,B3,7,7,7,7
+8,NC,-,-,-,-,-,B4,B4,8,8,8,8
+9,PB6A,4,-,-,-,-,C1,C1,9,9,9,9
+10,PB6B,4,-,-,-,-,C2,C2,10,10,10,10
+11,RESERVED,-,-,-,-,-,C3,C3,11,11,11,11
+12,GND,-,-,-,-,-,C4,C4,12,12,12,12
+13,CCLK,8,MCLK,-,-,-,D1,D1,13,13,13,13
+14,VCCAUX,-,-,-,-,-,D2,D2,14,14,14,14
+15,PR3A,3,-,-,-,-,D3,D3,15,15,15,15
+16,PR3B,3,-,-,-,-,-,D4,16,16,16,16
+17,GND,-,-,-,-,-,-,-,-,17,EP,17
+18,PR4A,3,-,-,-,-,-,-,-,18,-,-
+19,PR4B,3,-,-,-,-,-,-,-,19,-,-
+20,VCC,-,-,-,-,-,-,-,-,20,-,-
+21,PR5A,3,-,-,-,-,-,-,-,-,-,-

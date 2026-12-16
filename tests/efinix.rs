@@ -72,7 +72,7 @@ fn legend_uses_efinix_supply_names() {
     let f = font::Font::system().expect("a sans-serif font");
     let sc = scene::build_scene_with(&cs, &col, "t", "F16", &f, &scene::View::package("F16").for_vendor(p.vendor)).unwrap();
     let s = svg::write_svg(&sc);
-    assert!(s.contains("VCC: 1 balls") && s.contains("VCCIO: 2 balls") && s.contains("bank 1A: 4 balls"), "legend");
+    assert!(s.contains("VCC: 1 ball</text>") && s.contains("VCCIO: 2 balls") && s.contains("bank 1A: 4 balls"), "legend");
 }
 
 fn efinix_files() -> Vec<std::path::PathBuf> {

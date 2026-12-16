@@ -1,9 +1,9 @@
 use anyhow::{Context, Result};
 use ballmap::{cells, constraints, font, groups, netlist, packages, pdf, pinout, pins, png, scene, svg};
-use clap::{Parser, Subcommand};
+use clap::{CommandFactory, Parser, Subcommand};
 use std::{fs, io::Read};
 
-/// Draw an FPGA ball map (top view) from a vendor pinout and a pin list.
+/// Draw an FPGA package map (a ball grid, or a pin ring for a leaded package) from a vendor pinout file and a pin list or a design's constraint file; SVG, PNG and PDF.
 #[derive(Parser)]
 #[command(version, args_conflicts_with_subcommands = true)]
 struct Cli {
@@ -43,6 +43,13 @@ enum Cmd {
         #[arg(long)]
         out: Option<String>,
     },
+    /// Write the shell completion script for a shell (bash, zsh, fish, elvish, powershell) to standard output
+    Completions {
+        /// The shell
+        shell: clap_complete::Shell,
+    },
+    /// Write the manual page (roff, for `man`) to standard output
+    Man,
     /// List the packages whose ball layout is built in, or print one layout as a grid
     Packages {
         /// Package name, e.g. CABGA554; without it the packages are listed
@@ -52,10 +59,10 @@ enum Cmd {
 
 #[derive(clap::Args)]
 struct Args {
-    /// Vendor pinout file: a Lattice pinout CSV, an AMD package .txt or an Altera pin-out .txt, .xls or .xlsx (detected from the content)
+    /// Vendor pinout file: Lattice (CSV), AMD (package .txt), Altera (pin-out .txt, .xls, .xlsx), Gowin or Efinix (.xlsx workbook); detected from the content
     #[arg(long)]
     pinout: String,
-    /// Package name, e.g. CABGA554 (Lattice, Altera: a column of the file; an AMD file holds one package and needs none)
+    /// Package name, e.g. CABGA554 or TQFP144 (Lattice, Altera, Gowin, Efinix: a column or sheet of the file; an AMD file holds one package and needs none)
     #[arg(long)]
     package: Option<String>,
     /// Pin list CSV `ball,net`. Without it (and without --constraints) the package view is drawn from the pinout file alone
@@ -67,6 +74,17 @@ struct Args {
     /// Format of the constraint file when the extension does not say: lpf, xdc, ucf, qsf, cst, pcf
     #[arg(long)]
     constraints_format: Option<String>,
+    /// The font family of the drawing (it must be installed); by default the first installed of Helvetica, Arial, Liberation Sans, DejaVu Sans
+    #[arg(long)]
+    font: Option<String>,
+    /// Scale of the output: the page size is multiplied by this (0.1 to 4; 1 is the drawing's own size, a 144-pin package is
+    /// about 3300 x 2800 units)
+    #[arg(long, default_value_t = 1.0)]
+    scale: f64,
+    /// A rectangular leaded package: the pins on the top and bottom sides, and on the left and right sides (`--ring-sides 30,20`).
+    /// Without it a leaded package is drawn as a square ring.
+    #[arg(long, value_name = "ACROSS,DOWN")]
+    ring_sides: Option<String>,
     /// List the packages of the pinout file (name, balls, whether a ball grid) and stop
     #[arg(long)]
     list_packages: bool,
@@ -115,6 +133,16 @@ fn main() -> Result<()> {
         }
         return Ok(());
     }
+    if let Some(Cmd::Completions { shell }) = cli.cmd {
+        let mut buf = vec![];
+        clap_complete::generate(shell, &mut Cli::command(), "ballmap", &mut buf);
+        return write_stdout(&buf);
+    }
+    if let Some(Cmd::Man) = cli.cmd {
+        let mut buf = vec![];
+        clap_mangen::Man::new(Cli::command()).render(&mut buf)?;
+        return write_stdout(&buf);
+    }
     if let Some(Cmd::Packages { name }) = cli.cmd {
         match name {
             Some(n) => {
@@ -143,6 +171,9 @@ fn main() -> Result<()> {
         return Ok(());
     }
     let a = cli.draw.context("missing arguments; see --help")?;
+    if !(0.1..=4.0).contains(&a.scale) {
+        anyhow::bail!("--scale {} is outside 0.1 to 4", a.scale);
+    }
     let source = pinout::load(&a.pinout)?;
     if a.list_packages {
         let vendor = pinout::detect_source(&source);
@@ -153,7 +184,7 @@ fn main() -> Result<()> {
             } else if p.ring {
                 format!("leaded, pin ring of {} per side", p.balls / 4)
             } else {
-                "not drawable (neither a ball grid nor pins 1 to N)".to_string()
+                format!("not drawable: {}", p.why.trim_start_matches(&format!("package {}: ", p.name)))
             };
             println!("{}: {} balls, {grid}{built_in}", p.name, p.balls);
         }
@@ -161,7 +192,15 @@ fn main() -> Result<()> {
     }
     let pkg = pinout::read_source(&source, a.package.as_deref())?;
     let package = pkg.name.clone();
-    if let Some(e) = cells::layout_error(&pkg) {
+    let sides = match &a.ring_sides {
+        Some(t) => {
+            let (x, y) = t.split_once(',').with_context(|| format!("--ring-sides {t:?}: expected ACROSS,DOWN (two numbers, for example 30,20)"))?;
+            let parse = |v: &str| v.trim().parse::<usize>().with_context(|| format!("--ring-sides {t:?}: {v:?} is not a number"));
+            Some((parse(x)?, parse(y)?))
+        }
+        None => None,
+    };
+    if let Some(e) = cells::ring_shape_of_names(&pkg.name, pkg.balls.keys().map(String::as_str), sides).err() {
         anyhow::bail!("{e}");
     }
     if let Some(w) = packages::compare(&pkg) {
@@ -176,18 +215,18 @@ fn main() -> Result<()> {
             let (cs, cw) = cells::build_cells(&pkg, &map);
             // A constraint file never names the supply balls: not a warning here.
             w.extend(cw.into_iter().filter(|m| !m.contains("has no net")));
-            (cs, w, scene::View::board(&package).for_vendor(pkg.vendor))
+            (cs, w, with_sides(scene::View::board(&package).for_vendor(pkg.vendor), sides))
         }
         (Some(pins_file), _) => {
             let p = pins::read_pins(&fs::read_to_string(pins_file).with_context(|| pins_file.clone())?, &pkg)?;
             let (cs, w) = cells::build_cells(&pkg, &p);
-            (cs, w, scene::View::board(&package).for_vendor(pkg.vendor))
+            (cs, w, with_sides(scene::View::board(&package).for_vendor(pkg.vendor), sides))
         }
         (None, None) => {
             if !a.same.is_empty() || !a.group.is_empty() {
                 anyhow::bail!("--same and --group colour board nets; without --pins the package view is coloured by bank");
             }
-            (cells::package_cells(&pkg), vec![], scene::View::package(&package).for_vendor(pkg.vendor))
+            (cells::package_cells(&pkg), vec![], with_sides(scene::View::package(&package).for_vendor(pkg.vendor), sides))
         }
     };
     for w in &cell_warnings {
@@ -220,21 +259,23 @@ fn main() -> Result<()> {
                 anyhow::bail!("unknown format {f:?} (svg, png, pdf)");
             }
         }
-        let sc = scene::build_scene_with(&cs, &col, &a.title, &package, &font::Font::system()?, &view)?;
-        let svg_text = svg::write_svg(&sc);
+        let drawing_font = font::Font::system_with(a.font.as_deref())?;
+        let sc = scene::build_scene_with(&cs, &col, &a.title, &package, &drawing_font, &view)?;
+        let svg_text = svg::write_svg_scaled(&sc, a.scale);
         if a.formats.iter().any(|f| f == "svg") {
             fs::write(format!("{base}.svg"), &svg_text)?;
         }
         if a.formats.iter().any(|f| f == "png") {
-            fs::write(format!("{base}.png"), png::svg_to_png(&svg_text)?.0)?;
+            fs::write(format!("{base}.png"), png::svg_to_png_with(&svg_text, Some(&drawing_font.family))?.0)?;
         }
         if a.formats.iter().any(|f| f == "pdf") {
-            fs::write(format!("{base}.pdf"), pdf::svg_to_pdf(&svg_text)?)?;
+            fs::write(format!("{base}.pdf"), pdf::svg_to_pdf_with(&svg_text, Some(&drawing_font.family))?)?;
         }
     }
-    match cells::layout_of_cells(&cs) {
-        cells::Layout::Grid => eprintln!("{} balls, {} without ball", cs.len(), cells::no_ball_count(&cs)),
-        cells::Layout::Ring { per_side } => eprintln!("{} pins, {per_side} per side", cs.len()),
+    match cells::ring_shape_of_names(&package, cs.iter().map(|c| c.ball.as_str()), sides) {
+        Ok(None) | Err(_) => eprintln!("{} balls, {} without ball", cs.len(), cells::no_ball_count(&cs)),
+        Ok(Some(sh)) if sh.across == sh.down => eprintln!("{} pins, {} per side", sh.pins, sh.across),
+        Ok(Some(sh)) => eprintln!("{} pins, {} across and {} down", sh.pins, sh.across, sh.down),
     }
     Ok(())
 }
@@ -255,4 +296,20 @@ fn pins_from_constraints(pkg: &pinout::Package, file: &str, format: Option<&str>
         anyhow::bail!("{file}: no pin assignments found as {} constraints", fmt.name());
     }
     pins::from_assignments(pkg, &assigns).with_context(|| file.to_string())
+}
+
+fn with_sides(v: scene::View, sides: Option<(usize, usize)>) -> scene::View {
+    match sides {
+        Some((a, d)) => v.with_ring_sides(a, d),
+        None => v,
+    }
+}
+
+/// Write to standard output; a reader that closes the pipe early (`ballmap man | head`) is not an error.
+fn write_stdout(bytes: &[u8]) -> Result<()> {
+    use std::io::Write;
+    match std::io::stdout().write_all(bytes) {
+        Err(e) if e.kind() == std::io::ErrorKind::BrokenPipe => Ok(()),
+        other => Ok(other?),
+    }
 }

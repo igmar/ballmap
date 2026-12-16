@@ -49,7 +49,7 @@ fn looks_like_pin(site: &str, ring: bool) -> bool {
 /// not use it. A site that has the shape of a pin but is not in the package is an error (line named); other sites
 /// (PLLs, slices) are skipped and counted in the warnings. A ball with two ports gets both names joined with ` & `.
 pub fn from_assignments(pkg: &Package, assigns: &[crate::constraints::Assign]) -> Result<(BTreeMap<String, String>, Vec<String>)> {
-    let ring = matches!(crate::cells::layout_of(pkg), Ok(crate::cells::Layout::Ring { .. }));
+    let ring = pkg.balls.keys().any(|b| !b.is_empty() && b.chars().all(|c| c.is_ascii_digit()));
     let mut out: BTreeMap<String, String> = pkg.balls.keys().map(|b| (b.clone(), String::new())).collect();
     let mut warnings = vec![];
     let mut skipped: Vec<&str> = vec![];

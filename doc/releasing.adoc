@@ -1,0 +1,42 @@
+= Releasing ballmap
+:toc:
+
+A release is a git tag `vX.Y.Z` on `main`. The build service (gitea-coordinator, the giteahook packaging repository) builds the tags that reach the Gitea mirror `https://git.palsenberg.com/mirror/ballmap` and publishes the RPM for Fedora 45 to the Gitea RPM registry `igmar/fc45` (`https://rpm.palsenberg.com/fc45.repo`); `main` is also built twice a day (an unchanged tip is skipped). The recipe is `giteahook-packaging/mirror/ballmap/{ballmap.spec,builder.yaml}`; it builds with `cargo build --release --locked`, runs `cargo test --release --locked` (the tests that need the vendors' files are ignored) and requires `liberation-sans-fonts`.
+
+== Before the tag
+
+. `Cargo.toml`: raise `version`; run `cargo build --release` so that `Cargo.lock` follows; the RPM's base version in the spec (`Version`) is raised with it (tag builds take the tag's version anyway).
+. `CHANGELOG.md`: a section for the version, dated, listing what changed.
+. All checks green:
++
+[source,sh]
+----
+cargo test --release                       # clean: the made-up examples only
+BALLMAP_DATA=/path/to/fpga cargo test --release -- --include-ignored   # with the vendors' files
+cargo clippy --release --all-targets       # no warnings
+BALLMAP_DATA=/path/to/fpga python3 -I tools/regen_known.py && git diff --exit-code src/known.rs   # layouts reproduce
+tools/make_images.sh && git diff --exit-code doc/images                # the sample images are current
+----
+. The documents render without a message: `asciidoctor --failure-level=INFO -v -D <folder outside the repository> doc/*.adoc HANDOVER.adoc`.
+. `HANDOVER.adoc`: the state and the open points are current.
+
+== The tag
+
+[source,sh]
+----
+git tag -a v0.1.0 -m "ballmap 0.1.0"
+git push origin main v0.1.0
+----
+
+The mirror syncs the tag; the service builds it and publishes `ballmap-<version>-1.fc45.x86_64.rpm`. A `dnf install ballmap` from the registry then gets it.
+
+== Installing without the RPM
+
+[source,sh]
+----
+cargo install --path . --locked           # ~/.cargo/bin/ballmap
+ballmap completions bash > ~/.local/share/bash-completion/completions/ballmap
+ballmap man > ~/.local/share/man/man1/ballmap.1
+----
+
+`ballmap completions SHELL` writes the completion script for bash, zsh, fish, elvish or powershell; `ballmap man` writes the manual page in roff. The RPM can install both (`ballmap completions bash`, `ballmap man`, run at build time); that is a change of the spec, not of the program.

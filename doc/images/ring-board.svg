@@ -1,0 +1,103 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="642" viewBox="0 0 1080 642" font-family="Liberation Sans">
+<title>A leaded package: a pin ring, counter-clockwise from pin 1</title>
+<rect width="1080" height="642" fill="#ffffff"/>
+<text x="55.00" y="48.00" font-size="22" font-weight="bold" fill="#000000">A leaded package: a pin ring, counter-clockwise from pin 1</text>
+<text x="55.00" y="70.00" font-size="9" fill="#000000">Package TINYQFP, top view. Cell: pin, board net, package function.</text>
+<rect x="135.40" y="280.40" width="272.20" height="272.20" fill="#f4f4f4" stroke="#333333" stroke-width="1.2"/>
+<circle cx="157.40" cy="302.40" r="9" fill="#000000"/>
+<text x="271.50" y="408.50" font-size="26" font-weight="bold" text-anchor="middle" fill="#000000">TINYQFP</text>
+<text x="271.50" y="432.50" font-size="13" text-anchor="middle" fill="#000000">16 pins, 4 per side</text>
+<text x="271.50" y="452.50" font-size="9" text-anchor="middle" fill="#505050">pin 1 at the dot; counted counter-clockwise, seen from above</text>
+<rect x="70.00" y="283.40" width="65.00" height="65.00" fill="#8c8c8c" stroke="#333333" stroke-width="0.5"/>
+<text x="73.00" y="292.40" font-size="8" font-weight="bold" fill="#000000">1</text>
+<text x="73.00" y="306.40" font-size="8" font-weight="bold" fill="#000000">GND</text>
+<text x="73.00" y="316.40" font-size="6.6" fill="#000000">SDRAM_D0</text>
+<rect x="412.00" y="420.20" width="65.00" height="65.00" fill="#80d9d9" stroke="#333333" stroke-width="0.5"/>
+<text x="415.00" y="429.20" font-size="8" font-weight="bold" fill="#000000">10</text>
+<text x="415.00" y="439.20" font-size="6.6" fill="#000000">LED0</text>
+<text x="415.00" y="481.20" font-size="6.8" fill="#262626">PB6B</text>
+<rect x="412.00" y="351.80" width="65.00" height="65.00" fill="#ebebeb" stroke="#333333" stroke-width="0.5"/>
+<text x="415.00" y="360.80" font-size="8" font-weight="bold" fill="#000000">11</text>
+<text x="415.00" y="412.80" font-size="6.8" fill="#262626">RESERVED</text>
+<rect x="412.00" y="283.40" width="65.00" height="65.00" fill="#8c8c8c" stroke="#333333" stroke-width="0.5"/>
+<text x="415.00" y="292.40" font-size="8" font-weight="bold" fill="#000000">12</text>
+<text x="415.00" y="306.40" font-size="8" font-weight="bold" fill="#000000">GND</text>
+<rect x="343.60" y="215.00" width="65.00" height="65.00" fill="#e68cbf" stroke="#333333" stroke-width="0.5"/>
+<text x="346.60" y="224.00" font-size="8" font-weight="bold" fill="#000000">13</text>
+<text x="346.60" y="234.00" font-size="6.6" fill="#000000">KBD_COL0</text>
+<text x="346.60" y="276.00" font-size="6.8" fill="#262626">CCLK</text>
+<rect x="275.20" y="215.00" width="65.00" height="65.00" fill="#a659cc" stroke="#333333" stroke-width="0.5"/>
+<text x="278.20" y="224.00" font-size="8" font-weight="bold" fill="#000000">14</text>
+<text x="278.20" y="238.00" font-size="8" font-weight="bold" fill="#000000">VCCAUX</text>
+<rect x="206.80" y="215.00" width="65.00" height="65.00" fill="#e68cbf" stroke="#333333" stroke-width="0.5"/>
+<text x="209.80" y="224.00" font-size="8" font-weight="bold" fill="#000000">15</text>
+<text x="209.80" y="234.00" font-size="6.6" fill="#000000">KBD_ROW0</text>
+<text x="209.80" y="276.00" font-size="6.8" fill="#262626">PR3A</text>
+<rect x="138.40" y="215.00" width="65.00" height="65.00" fill="#80d9d9" stroke="#333333" stroke-width="0.5"/>
+<text x="141.40" y="224.00" font-size="8" font-weight="bold" fill="#000000">16</text>
+<text x="141.40" y="234.00" font-size="6.6" fill="#000000">LED1</text>
+<text x="141.40" y="276.00" font-size="6.8" fill="#262626">PR3B</text>
+<rect x="70.00" y="351.80" width="65.00" height="65.00" fill="#66a6f2" stroke="#333333" stroke-width="0.5"/>
+<text x="73.00" y="360.80" font-size="8" font-weight="bold" fill="#000000">2</text>
+<text x="73.00" y="370.80" font-size="6.6" fill="#000000">SDRAM_D1</text>
+<text x="73.00" y="412.80" font-size="6.8" fill="#262626">PL2A</text>
+<rect x="70.00" y="420.20" width="65.00" height="65.00" fill="#f7f7d1" stroke="#333333" stroke-width="0.5"/>
+<text x="73.00" y="429.20" font-size="8" font-weight="bold" fill="#000000">3</text>
+<text x="73.00" y="481.20" font-size="6.8" fill="#262626">PL2B</text>
+<rect x="70.00" y="488.60" width="65.00" height="65.00" fill="#f29e33" stroke="#333333" stroke-width="0.5"/>
+<text x="73.00" y="497.60" font-size="8" font-weight="bold" fill="#000000">4</text>
+<text x="73.00" y="511.60" font-size="8" font-weight="bold" fill="#000000">VCCIO7</text>
+<text x="73.00" y="521.60" font-size="6.6" fill="#000000">VIDEO_R0</text>
+<rect x="138.40" y="557.00" width="65.00" height="65.00" fill="#73cc80" stroke="#333333" stroke-width="0.5"/>
+<text x="141.40" y="566.00" font-size="8" font-weight="bold" fill="#000000">5</text>
+<text x="141.40" y="576.00" font-size="6.6" fill="#000000">VIDEO_R1</text>
+<text x="141.40" y="618.00" font-size="6.8" fill="#262626">PT4A</text>
+<rect x="206.80" y="557.00" width="65.00" height="65.00" fill="#f7f7d1" stroke="#333333" stroke-width="0.5"/>
+<text x="209.80" y="566.00" font-size="8" font-weight="bold" fill="#000000">6</text>
+<text x="209.80" y="618.00" font-size="6.8" fill="#262626">PT4B</text>
+<rect x="275.20" y="557.00" width="65.00" height="65.00" fill="#db4040" stroke="#333333" stroke-width="0.5"/>
+<text x="278.20" y="566.00" font-size="8" font-weight="bold" fill="#000000">7</text>
+<text x="278.20" y="580.00" font-size="8" font-weight="bold" fill="#000000">VCC</text>
+<text x="278.20" y="590.00" font-size="6.6" fill="#000000">LINK_SCK</text>
+<rect x="343.60" y="557.00" width="65.00" height="65.00" fill="#ffffff" stroke="#333333" stroke-width="0.5"/>
+<text x="346.60" y="566.00" font-size="8" font-weight="bold" fill="#000000">8</text>
+<text x="346.60" y="618.00" font-size="6.8" fill="#262626">NC</text>
+<rect x="412.00" y="488.60" width="65.00" height="65.00" fill="#f2cc4d" stroke="#333333" stroke-width="0.5"/>
+<text x="415.00" y="497.60" font-size="8" font-weight="bold" fill="#000000">9</text>
+<text x="415.00" y="507.60" font-size="6.6" fill="#000000">CFG_SCK</text>
+<text x="415.00" y="549.60" font-size="6.8" fill="#262626">PB6A</text>
+<text x="512.00" y="130.00" font-size="14" font-weight="bold" fill="#000000">Legend</text>
+<rect x="512.00" y="143.00" width="14.00" height="12.00" fill="#8c8c8c" stroke="#333333" stroke-width="0.5"/>
+<text x="532.00" y="152.00" font-size="9" fill="#000000">GND: 2 pins</text>
+<rect x="512.00" y="162.00" width="14.00" height="12.00" fill="#db4040" stroke="#333333" stroke-width="0.5"/>
+<text x="532.00" y="171.00" font-size="9" fill="#000000">VCC: 1 pin</text>
+<rect x="512.00" y="181.00" width="14.00" height="12.00" fill="#a659cc" stroke="#333333" stroke-width="0.5"/>
+<text x="532.00" y="190.00" font-size="9" fill="#000000">VCCAUX: 1 pin</text>
+<rect x="512.00" y="200.00" width="14.00" height="12.00" fill="#f29e33" stroke="#333333" stroke-width="0.5"/>
+<text x="532.00" y="209.00" font-size="9" fill="#000000">VCCIO: 1 pin</text>
+<rect x="512.00" y="219.00" width="14.00" height="12.00" fill="#66a6f2" stroke="#333333" stroke-width="0.5"/>
+<text x="532.00" y="228.00" font-size="9" fill="#000000">SDRAM: 1 pin</text>
+<rect x="512.00" y="238.00" width="14.00" height="12.00" fill="#73cc80" stroke="#333333" stroke-width="0.5"/>
+<text x="532.00" y="247.00" font-size="9" fill="#000000">VIDEO: 1 pin</text>
+<rect x="512.00" y="257.00" width="14.00" height="12.00" fill="#f2cc4d" stroke="#333333" stroke-width="0.5"/>
+<text x="532.00" y="266.00" font-size="9" fill="#000000">CFG: 1 pin</text>
+<rect x="512.00" y="276.00" width="14.00" height="12.00" fill="#80d9d9" stroke="#333333" stroke-width="0.5"/>
+<text x="532.00" y="285.00" font-size="9" fill="#000000">LED: 2 pins</text>
+<rect x="512.00" y="295.00" width="14.00" height="12.00" fill="#e68cbf" stroke="#333333" stroke-width="0.5"/>
+<text x="532.00" y="304.00" font-size="9" fill="#000000">KBD: 2 pins</text>
+<rect x="512.00" y="314.00" width="14.00" height="12.00" fill="#f7f7d1" stroke="#333333" stroke-width="0.5"/>
+<text x="532.00" y="323.00" font-size="9" fill="#000000">UNUSED I/O: 2 pins</text>
+<rect x="512.00" y="333.00" width="14.00" height="12.00" fill="#ebebeb" stroke="#333333" stroke-width="0.5"/>
+<text x="532.00" y="342.00" font-size="9" fill="#000000">RESERVED: 1 pin</text>
+<rect x="512.00" y="352.00" width="14.00" height="12.00" fill="#ffffff" stroke="#333333" stroke-width="0.5"/>
+<text x="532.00" y="361.00" font-size="9" fill="#000000">VENDOR NC: 1 pin</text>
+<text x="512.00" y="390.00" font-size="12" font-weight="bold" fill="#000000">Notes</text>
+<text x="512.00" y="408.00" font-size="8" fill="#000000">Leaded package: pins are numbered counter-clockwise from pin 1 (the dot), seen from above.</text>
+<text x="512.00" y="422.00" font-size="8" fill="#000000">Power and ground pins show their type; VSS is shown as GND; the I/O supply pins of all banks share one colour.</text>
+<text x="512.00" y="436.00" font-size="8" fill="#000000">Signal pins are coloured by group: nets with the same name prefix, or the groups given with --same.</text>
+<text x="512.00" y="450.00" font-size="8" fill="#000000">A signal pin strapped to a supply (e.g. CFG_1 on GND) is coloured by its function prefix.</text>
+<text x="512.00" y="464.00" font-size="8" fill="#000000">UNUSED I/O = valid FPGA I/O with no net.</text>
+<text x="512.00" y="478.00" font-size="8" fill="#000000">VENDOR NC = physical pin whose package function is NC.</text>
+<text x="512.00" y="492.00" font-size="8" fill="#000000">RESERVED = pin the vendor marks RESERVED; leave open.</text>
+<text x="512.00" y="506.00" font-size="8" fill="#000000">Nets are shown in full; long names are wrapped at underscores, by measured width.</text>
+</svg>

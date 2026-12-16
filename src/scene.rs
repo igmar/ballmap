@@ -138,6 +138,9 @@ pub struct View {
     pub hide_unused: bool,
     /// What the cells are called in the legend: `balls`, or `pins` for a pin ring.
     pub unit: String,
+    /// The pins on the top and bottom sides and on the left and right sides of a rectangular leaded package; `None`:
+    /// a square ring.
+    pub ring_sides: Option<(usize, usize)>,
 }
 
 impl View {
@@ -149,12 +152,19 @@ impl View {
             notes: NOTES.iter().map(|s| s.to_string()).collect(),
             hide_unused: false,
             unit: "balls".into(),
+            ring_sides: None,
         }
     }
 
     /// The same view for another vendor: its names for the core and I/O supplies in the legend.
     pub fn for_vendor(mut self, vendor: Vendor) -> View {
         self.vendor = vendor;
+        self
+    }
+
+    /// A rectangular pin ring: `across` pins on the top and bottom, `down` on the left and right.
+    pub fn with_ring_sides(mut self, across: usize, down: usize) -> View {
+        self.ring_sides = Some((across, down));
         self
     }
 
@@ -177,6 +187,7 @@ impl View {
             notes: PACKAGE_NOTES.iter().map(|s| s.to_string()).collect(),
             hide_unused: true,
             unit: "balls".into(),
+            ring_sides: None,
         }
     }
 }
@@ -224,9 +235,9 @@ fn push_cell(items: &mut Vec<Item>, x: f64, y: f64, c: &Cell, group: Option<Rgb>
 }
 
 pub fn build_scene_with(cells: &[Cell], col: &Colouring, title: &str, package: &str, font: &Font, view: &View) -> Result<Scene> {
-    let layout = layout_of_cells(cells);
+    let ring = ring_shape_of_names(package, cells.iter().map(|c| c.ball.as_str()), view.ring_sides).map_err(anyhow::Error::msg)?;
     let ring_view;
-    let view = if matches!(layout, Layout::Ring { .. }) {
+    let view = if ring.is_some() {
         ring_view = view.for_ring();
         &ring_view
     } else {
@@ -239,13 +250,13 @@ pub fn build_scene_with(cells: &[Cell], col: &Colouring, title: &str, package: &
     items.push(t(55.0, 48.0, title, 22.0, true, BLACK, false));
     items.push(t(55.0, 70.0, &view.subtitle, 9.0, false, BLACK, false));
     let mut nob = 0;
-    // Rows and columns of the drawing: the grid's, or the ring's n + 2 by n + 2 with empty corners.
-    let (nrows, ncol) = match layout {
-        Layout::Grid => (rows.len(), max_col(cells)),
-        Layout::Ring { per_side } => (per_side + 2, (per_side + 2) as u32),
+    // Rows and columns of the drawing: the grid's, or the ring's across + 2 by down + 2 with empty corners.
+    let (nrows, ncol) = match &ring {
+        None => (rows.len(), max_col(cells)),
+        Some(sh) => (sh.down + 2, (sh.across + 2) as u32),
     };
-    match layout {
-        Layout::Grid => {
+    match &ring {
+        None => {
             for ci in 1..=ncol {
                 items.push(t(X0 + (ci - 1) as f64 * PITCH + CW / 2.0, Y0 - 14.0, &ci.to_string(), 10.0, true, BLACK, true));
             }
@@ -266,27 +277,45 @@ pub fn build_scene_with(cells: &[Cell], col: &Colouring, title: &str, package: &
                 }
             }
         }
-        Layout::Ring { per_side: n } => {
-            // The body: the square the pins surround, with the pin-1 dot at its top left and a note in the middle.
-            let (bx, by, bw) = (X0 + PITCH - 3.0, Y0 + PITCH - 3.0, n as f64 * PITCH - 1.4);
-            items.push(Item::Rect { x: bx, y: by, w: bw, h: bw, fill: (244, 244, 244), stroke: LINE, sw: 1.2 });
+        Some(sh) => {
+            // The body: the rectangle the pins surround, with the pin-1 dot at its top left and a note in the middle.
+            let (bx, by) = (X0 + PITCH - 3.0, Y0 + PITCH - 3.0);
+            let (bw, bh) = (sh.across as f64 * PITCH - 1.4, sh.down as f64 * PITCH - 1.4);
+            items.push(Item::Rect { x: bx, y: by, w: bw, h: bh, fill: (244, 244, 244), stroke: LINE, sw: 1.2 });
             items.push(Item::Circle { cx: bx + 22.0, cy: by + 22.0, r: 9.0, fill: BLACK });
             let cx = bx + bw / 2.0;
-            let cy = by + bw / 2.0;
-            items.push(t(cx, cy - 8.0, package, 26.0, true, BLACK, true));
-            items.push(t(cx, cy + 16.0, &format!("{} pins, {} per side", 4 * n, n), 13.0, false, BLACK, true));
+            let cy = by + bh / 2.0;
+            let shift = if sh.pad.is_some() { 50.0 } else { 0.0 };
+            items.push(t(cx, cy - 8.0 - shift, package, 26.0, true, BLACK, true));
+            let mut count = if sh.across == sh.down {
+                format!("{} pins, {} per side", sh.pins, sh.across)
+            } else {
+                format!("{} pins, {} across and {} down", sh.pins, sh.across, sh.down)
+            };
+            if sh.pad.is_some() {
+                count += ", exposed pad";
+            }
+            items.push(t(cx, cy + 16.0 - shift, &count, 13.0, false, BLACK, true));
             // The numbering note, in a size that fits the body (a package of 8 pins has a small body).
             let note = "pin 1 at the dot; counted counter-clockwise, seen from above";
             let mut size = 10.0;
             while size > 4.0 && font.width(note, size, false) > bw - 20.0 {
                 size -= 0.5;
             }
-            items.push(t(cx, cy + 36.0, note, size, false, (80, 80, 80), true));
+            items.push(t(cx, cy + 36.0 - shift, note, size, false, (80, 80, 80), true));
             for (i, c) in cells.iter().enumerate() {
-                let k: usize = c.ball.parse().unwrap_or(0);
-                let (cc, rr) = ring_position(k, n);
-                let (x, y) = (X0 + cc as f64 * PITCH, Y0 + rr as f64 * PITCH);
-                push_cell(&mut items, x, y, c, col.group_of[i].map(|g| col.groups[g].color), font, "pin")?;
+                let group = col.group_of[i].map(|g| col.groups[g].color);
+                match c.ball.parse::<usize>() {
+                    Ok(k) if (1..=sh.pins).contains(&k) => {
+                        let (cc, rr) = ring_position_rect(k, sh.across, sh.down);
+                        push_cell(&mut items, X0 + cc as f64 * PITCH, Y0 + rr as f64 * PITCH, c, group, font, "pin")?;
+                    }
+                    _ => {
+                        // The exposed pad, in the middle of the body, under the notes.
+                        items.push(t(cx, cy + 62.0 - shift, "exposed pad", 9.0, false, (80, 80, 80), true));
+                        push_cell(&mut items, cx - CW / 2.0, cy + 70.0 - shift, c, group, font, "pad")?;
+                    }
+                }
             }
         }
     }
@@ -298,7 +327,7 @@ pub fn build_scene_with(cells: &[Cell], col: &Colouring, title: &str, package: &
     let pw = |f: &dyn Fn(&str) -> bool| cells.iter().filter(|c| c.kind == Kind::Power && f(&c.function)).count();
     let n = |k: Kind| cells.iter().filter(|c| c.kind == k).count();
     let mut entries: Vec<(String, usize, Rgb, bool)> = vec![];
-    if matches!(layout, Layout::Grid) {
+    if ring.is_none() {
         entries.push(("NO BALL".into(), nob, NO_BALL, true));
     }
     let core = |f: &str| f == "VCC" || f == "VCCINT";
@@ -329,7 +358,8 @@ pub fn build_scene_with(cells: &[Cell], col: &Colouring, title: &str, package: &
         if hatch {
             items.push(Item::Hatch { x: lx, y: ly - 9.0, w: 14.0, h: 12.0, color: (191, 191, 191) });
         }
-        items.push(t(lx + 20.0, ly, &format!("{label}: {count} {}", view.unit), 9.0, false, BLACK, false));
+        let unit = if count == 1 { view.unit.trim_end_matches('s') } else { view.unit.as_str() };
+        items.push(t(lx + 20.0, ly, &format!("{label}: {count} {unit}"), 9.0, false, BLACK, false));
         ly += 19.0;
     }
     ly += 10.0;

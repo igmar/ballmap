@@ -45,6 +45,8 @@ pub struct PackageInfo {
     pub grid: bool,
     /// The names are the pin numbers 1 to N of a square leaded package, so it can be drawn as a pin ring.
     pub ring: bool,
+    /// Why it cannot be drawn (empty when it can).
+    pub why: String,
 }
 
 impl PackageInfo {
@@ -56,6 +58,7 @@ impl PackageInfo {
             balls: names.len(),
             grid: matches!(layout, Ok(crate::cells::Layout::Grid)),
             ring: matches!(layout, Ok(crate::cells::Layout::Ring { .. })),
+            why: layout.err().unwrap_or_default(),
             name,
         }
     }

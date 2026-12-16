@@ -9,9 +9,17 @@ fn col((r, g, b): Rgb) -> String {
 }
 
 pub fn write_svg(sc: &Scene) -> String {
+    write_svg_scaled(sc, 1.0)
+}
+
+/// The SVG with its width and height multiplied by `scale`; the drawing (the viewBox) is the same, so the PNG and the PDF
+/// made from it are as much larger or smaller.
+pub fn write_svg_scaled(sc: &Scene, scale: f64) -> String {
+    let (vw, vh) = (sc.w, sc.h);
+    let (w, h) = ((vw * scale * 100.0).round() / 100.0, (vh * scale * 100.0).round() / 100.0);
     let mut o = format!(
-        "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"{w}\" height=\"{h}\" viewBox=\"0 0 {w} {h}\" font-family=\"{f}\">\n<title>{t}</title>\n<rect width=\"{w}\" height=\"{h}\" fill=\"#ffffff\"/>\n",
-        w = sc.w, h = sc.h, t = esc(&sc.title), f = esc(&sc.font_family)
+        "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"{w}\" height=\"{h}\" viewBox=\"0 0 {vw} {vh}\" font-family=\"{f}\">\n<title>{t}</title>\n<rect width=\"{vw}\" height=\"{vh}\" fill=\"#ffffff\"/>\n",
+        t = esc(&sc.title), f = esc(&sc.font_family)
     );
     let mut nh = 0;
     for it in &sc.items {

@@ -58,12 +58,14 @@ pin list CSV      --> pins::read_pins     --> ball -> net   (checked against the
 
 == Tests
 
-`cargo test` runs 80 tests and ignores 27; `cargo test -- --include-ignored` with `BALLMAP_DATA` set runs all 107 (`doc/testing.adoc`). The tests that read the vendors' real files are `#[ignore]`d with that reason; the rest use only the made-up files in `examples/`.
+`cargo test` runs 90 tests and ignores 27; `cargo test -- --include-ignored` with `BALLMAP_DATA` set runs all 117 (`doc/testing.adoc`). The tests that read the vendors' real files are `#[ignore]`d with that reason; the rest use only the made-up files in `examples/`.
 
 * `src/*` unit tests (9): the glob, the prefixes, the group file parser, the netlist reader, the vendors' name rules.
 * `tests/example.rs` (4), `tests/outputs.rs` (6): the Lattice-layout example; the SVG, PNG and PDF writers, the same font in all three, the text fit and a planted truncated net, without poppler.
 * `tests/gowin.rs`, `altera.rs`, `amd.rs`, `efinix.rs`: each vendor's reader on a made-up file of its layout (detection, packages, banks, functions, kinds by name, errors, legend); the ignored test of each runs over the real files and checks that a package name has one ball set.
 * `tests/constraints.rs` (9), `tests/constraints_cli.rs` (4): the six formats on made-up files of the example package (they give identical assignments), comments, continuations, bus names, unsupported forms, errors with their line, two ports on one ball, a leaded package; the `constraints` subcommand and `--constraints` through the real binary.
+* `tests/font_option.rs` (2), `tests/cli_extras.rs` (2): `--font` (case-insensitive, the same family in SVG, PNG and PDF, the error when it is not installed); the completion scripts and the manual page.
+* `tests/ring_options.rs` (6): the rectangular ring (positions, sides checked against the pin count, a wider page), the exposed pad (as `EP` and as pin N + 1; a gap is not a pad), `--scale` in SVG, PNG and PDF, and the command line options with their errors.
 * `tests/ring.rs` (5): the pin numbering of the ring, the ring scene, the leaded sheets of the example workbooks; ignored: the Lattice TQFP144 and every leaded package of every vendor on disk.
 * `tests/package_view.rs` (6): the package list, a leaded package as a pin ring and bad numbering named, the package view; ignored: the bank counts of the Lattice CABGA554.
 * `tests/known.rs` (11): the built-in layouts of all five vendors (counts, gaps, the cross-vendor equality of full matrices); ignored: agreement with the Lattice file.

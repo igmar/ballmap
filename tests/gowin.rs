@@ -73,7 +73,7 @@ fn legend_uses_gowin_supply_names_and_a_shared_ball_fits() {
     let f = font::Font::system().expect("a sans-serif font");
     let sc = scene::build_scene_with(&cs, &col, "t", "MG16", &f, &scene::View::package("MG16").for_vendor(p.vendor)).unwrap();
     let s = svg::write_svg(&sc);
-    assert!(s.contains("VCC: 1 balls") && s.contains("VCCX: 1 balls") && s.contains("VCCIO: 1 balls"), "legend");
+    assert!(s.contains("VCC: 1 ball</text>") && s.contains("VCCX: 1 ball</text>") && s.contains("VCCIO: 1 ball</text>"), "legend");
     assert!(!s.contains("VCCAUX"), "Gowin's auxiliary supply is VCCX");
     // The shared ball's two pad names are wrapped at the spaces: no line holds both.
     assert!(s.contains(">IOT3B/MODE1<") && !s.contains("IOT3A/MODE0 &amp; IOT3B/MODE1"), "wrapped at the spaces");

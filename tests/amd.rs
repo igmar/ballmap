@@ -86,7 +86,7 @@ fn legend_uses_amd_supply_names() {
     let font = font::Font::system().expect("a sans-serif font");
     let sc = scene::build_scene_with(&cs, &col, "t", &pkg.name, &font, &scene::View::package(&pkg.name).for_vendor(pkg.vendor)).unwrap();
     let s = svg::write_svg(&sc);
-    assert!(s.contains("VCCINT: 1 balls") && s.contains("VCCO: 1 balls"), "legend");
+    assert!(s.contains("VCCINT: 1 ball</text>") && s.contains("VCCO: 1 ball</text>"), "legend");
     assert!(!s.contains("VCCIO"), "no Lattice names in an AMD map");
 }
 

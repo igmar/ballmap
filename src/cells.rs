@@ -132,35 +132,82 @@ fn is_grid_ball(b: &str) -> bool {
     }
 }
 
-/// The layout of a package from its ball names: `Grid` when every name is row letters followed by a column
-/// number (`A2`, `AF26`); `Ring` when the names are the pin numbers 1 to N of a leaded package with N a multiple
-/// of 4 (a square package; 144 pins are 36 on each side); an error sentence otherwise.
-pub fn layout_of_names<'a>(package: &str, names: impl IntoIterator<Item = &'a str> + Clone) -> Result<Layout, String> {
+/// A leaded package's pin ring: the pins on the top and bottom sides (`across`), on the left and right sides (`down`),
+/// the number of pins, and the exposed pad when the names list one.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RingShape {
+    pub across: usize,
+    pub down: usize,
+    pub pins: usize,
+    pub pad: Option<String>,
+}
+
+/// Names that are an exposed pad (the thermal pad of a QFN), not a numbered pin.
+fn is_pad_name(n: &str) -> bool {
+    matches!(n.to_ascii_uppercase().as_str(), "EP" | "EPAD" | "E-PAD" | "PAD" | "TAB" | "GND_PAD" | "GNDPAD" | "EXPOSED_PAD" | "THERMAL_PAD")
+}
+
+/// The pin ring of a leaded package from its names, or `Ok(None)` when the names are a ball grid. The names are the
+/// pin numbers 1 to N, N the pins of a square package (a multiple of 4, at least 8), or 2 x (across + down) when the
+/// sides are given (`sides`: the pins on the top and bottom, and on the left and right). A QFN's exposed pad may be
+/// listed too: as a name like `EP`, or as pin N + 1 when the pins 1 to N + 1 are one more than a multiple of 4.
+pub fn ring_shape_of_names<'a>(package: &str, names: impl IntoIterator<Item = &'a str>, sides: Option<(usize, usize)>) -> Result<Option<RingShape>, String> {
     let names: Vec<&str> = names.into_iter().collect();
     if names.is_empty() {
         return Err(format!("package {package}: no balls"));
     }
     if names.iter().all(|b| is_grid_ball(b)) {
-        return Ok(Layout::Grid);
+        return Ok(None);
     }
-    if names.iter().all(|b| !b.is_empty() && b.chars().all(|c| c.is_ascii_digit())) {
-        let mut pins: Vec<u32> = names.iter().filter_map(|b| b.parse().ok()).collect();
-        pins.sort_unstable();
-        pins.dedup();
-        let n = pins.len();
-        if pins.last().copied() != Some(n as u32) || pins.first().copied() != Some(1) {
-            let missing = (1..=*pins.last().unwrap_or(&0)).find(|k| !pins.contains(k)).unwrap_or(0);
-            return Err(format!("package {package}: the pin numbers are not 1 to {n} (pin {missing} is missing or the numbering has gaps); a pin ring is drawn only for pins 1 to N"));
+    let mut pins: Vec<u32> = vec![];
+    let mut pad: Option<String> = None;
+    for n in &names {
+        if !n.is_empty() && n.chars().all(|c| c.is_ascii_digit()) {
+            pins.push(n.parse().map_err(|_| format!("package {package}: pin number {n:?} is too large"))?);
+        } else if is_pad_name(n) && pad.is_none() {
+            pad = Some(n.to_string());
+        } else {
+            let first = names.iter().find(|b| !is_grid_ball(b) && !b.chars().all(|c| c.is_ascii_digit()) && !is_pad_name(b)).unwrap_or(&names[0]);
+            return Err(format!(
+                "package {package}: ball names are neither row letters followed by a column number (a ball grid) nor the pin numbers 1 to N of a leaded package (first: {first:?})"
+            ));
         }
-        if !n.is_multiple_of(4) || n < 8 {
-            return Err(format!("package {package}: {n} pins are not a multiple of 4 (at least 8); only square pin rings are drawn"));
-        }
-        return Ok(Layout::Ring { per_side: n / 4 });
     }
-    let first = names.iter().find(|b| !is_grid_ball(b) && !b.chars().all(|c| c.is_ascii_digit())).unwrap_or(&names[0]);
-    Err(format!(
-        "package {package}: ball names are neither row letters followed by a column number (a ball grid) nor the pin numbers 1 to N of a leaded package (first: {first:?})"
-    ))
+    pins.sort_unstable();
+    pins.dedup();
+    if pad.is_none() && pins.len() >= 9 && pins.len() % 4 == 1 && pins.last().copied() == Some(pins.len() as u32) && sides.is_none_or(|(a, d)| 2 * (a + d) + 1 == pins.len()) {
+        // Pins 1 to N + 1, with N a multiple of 4: the last is the exposed pad.
+        pad = pins.pop().map(|p| p.to_string());
+    }
+    let n = pins.len();
+    if pins.first().copied() != Some(1) || pins.last().copied() != Some(n as u32) {
+        let missing = (1..=*pins.last().unwrap_or(&0)).find(|k| !pins.contains(k)).unwrap_or(0);
+        return Err(format!("package {package}: the pin numbers are not 1 to {n} (pin {missing} is missing or the numbering has gaps); a pin ring is drawn only for pins 1 to N"));
+    }
+    match sides {
+        Some((a, d)) => {
+            if a < 2 || d < 2 || n != 2 * (a + d) {
+                return Err(format!("package {package}: {n} pins do not fit {a} across and {d} down (2 x ({a} + {d}) = {}); the sides need at least 2 pins each", 2 * (a + d)));
+            }
+            Ok(Some(RingShape { across: a, down: d, pins: n, pad }))
+        }
+        None => {
+            if !n.is_multiple_of(4) || n < 8 {
+                return Err(format!("package {package}: {n} pins are not a multiple of 4 (at least 8): a square pin ring is assumed; for a rectangular package give the pins on each side (--ring-sides ACROSS,DOWN)"));
+            }
+            Ok(Some(RingShape { across: n / 4, down: n / 4, pins: n, pad }))
+        }
+    }
+}
+
+/// The layout of a package from its ball names: `Grid` when every name is row letters followed by a column
+/// number (`A2`, `AF26`); `Ring` when the names are the pin numbers 1 to N of a square leaded package (144 pins are
+/// 36 on each side), with or without an exposed pad; an error sentence otherwise.
+pub fn layout_of_names<'a>(package: &str, names: impl IntoIterator<Item = &'a str> + Clone) -> Result<Layout, String> {
+    Ok(match ring_shape_of_names(package, names, None)? {
+        None => Layout::Grid,
+        Some(s) => Layout::Ring { per_side: s.across },
+    })
 }
 
 /// The layout of a package, or `None`'s opposite: an error sentence when it cannot be drawn.
@@ -178,16 +225,25 @@ pub fn layout_of_cells(cells: &[Cell]) -> Layout {
     layout_of_names("", cells.iter().map(|c| c.ball.as_str())).unwrap_or(Layout::Grid)
 }
 
-/// Position of pin `k` (1-based) in the square ring of `n` pins per side: (column, row) in a grid of n + 2 by
-/// n + 2 cells whose corners are empty. Pins go down the left side, along the bottom, up the right side and
-/// back along the top (counter-clockwise seen from above), pin 1 at the top of the left side.
-pub fn ring_position(k: usize, n: usize) -> (usize, usize) {
-    match (k - 1) / n {
-        0 => (0, k),
-        1 => (k - n, n + 1),
-        2 => (n + 1, n - (k - 2 * n - 1)),
-        _ => (n - (k - 3 * n - 1), 0),
+/// Position of pin `k` (1-based) in the ring of `across` pins on the top and bottom and `down` pins on the left and
+/// right: (column, row) in a grid of across + 2 by down + 2 cells whose corners are empty. Pins go down the left
+/// side, along the bottom, up the right side and back along the top (counter-clockwise seen from above), pin 1 at
+/// the top of the left side.
+pub fn ring_position_rect(k: usize, across: usize, down: usize) -> (usize, usize) {
+    if k <= down {
+        (0, k)
+    } else if k <= down + across {
+        (k - down, down + 1)
+    } else if k <= 2 * down + across {
+        (across + 1, down - (k - down - across - 1))
+    } else {
+        (across - (k - 2 * down - across - 1), 0)
     }
+}
+
+/// The same for a square package of `n` pins on each side.
+pub fn ring_position(k: usize, n: usize) -> (usize, usize) {
+    ring_position_rect(k, n, n)
 }
 
 /// The cells of the package view: no pin list. A signal ball shows its package function in the net's place

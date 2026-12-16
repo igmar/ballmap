@@ -6,7 +6,7 @@ Written 2026-12-16 by brd-coordinator of the ionboard project, for whoever takes
 == Resume
 
 * *What:* a Rust command-line tool that draws an FPGA ball map (SVG, PNG, PDF) from a vendor pinout CSV and a `ball,net` pin list; a KiCad XML netlist can be turned into the pin list. Version 0.1.0.
-* *State:* complete for its purpose. 80 tests pass, 27 more with the vendor files, clippy is clean (2026-12-16, rustc 1.99.1). It was moved on 2026-12-16 from `tools/ballmap` of the ionboard repository into this repository (copy; history of the four ionboard commits is *not* carried over, see below). *This repository has no commit yet.*
+* *State:* complete for its purpose. 90 tests pass, 27 more with the vendor files, clippy is clean (2026-12-16, rustc 1.99.1). It was moved on 2026-12-16 from `tools/ballmap` of the ionboard repository into this repository (copy; history of the four ionboard commits is *not* carried over, see below). *This repository has no commit yet.*
 * *Used for:* the ionboard board's ECP5 CABGA554 map. The latest one: `ionboard-handover/ecp5u85_bg554_ball_map_main-8d36fa4.pdf` (ionboard main `8d36fa4`, 2026-12-14).
 * *Vendors:* Lattice (ECP5 pinout CSV) and, since 2026-12-16, AMD/Xilinx 7 series and Zynq UltraScale+ (ASCII package files, one per device and package) Altera Cyclone III/IV E and MAX 10 (pin-out `.txt`, `.xls`, `.xlsx`; Intel blocks scripted downloads, the user fetched them) and Gowin GW1N and GW2A (pinout `.xlsx`; behind a Gowin login, the user fetched them) and Efinix Trion, Titanium and Topaz (pinout `.xlsx`, public). The vendor is detected from the file (`src/vendor.rs`, `src/amd.rs`, `src/altera.rs`). Leaded packages are drawn as pin rings (2026-12-16). Efinix is done for Trion. Gowin is done for GW1N and GW2A. Altera is done for Cyclone III/IV E and MAX 10 (the other Altera families, e.g. Cyclone V, were not seen).
 * *Packages:* any BGA package in a Lattice-layout pinout CSV, an AMD 7-series package file or an Altera pin-out file; built-in layouts: ECP5 CABGA256, 381, 554, 756, CSFBGA285; AMD FTG256, CPG236, CSG325, FGG484, FBG484; Altera Cyclone III/IV E F256, U256, F484, U484, F780, M164; Gowin MG160, UG169, MG196, PG256, UG324, PG484; Efinix Trion F49, F81, F169, F256, F324, F400, F484, F576. Leaded packages and other vendors are not supported (user guide, "Supported packages").
@@ -68,7 +68,7 @@ The map the tool replaced was a hand-made `ecp5u85_bg554_ball_map_v4.pdf` (2026-
 [cols="1,3"]
 |===
 |Built-in layouts: 74 packages (2026-12-16) |A package name is not unique across families (the table is keyed by vendor and package, and says the family; a name can have an entry per family, and a file is accepted when it equals any of them). Other Lattice families and AMD's Kintex/Virtex UltraScale(+) and Versal families are not in. The AMD reader finds the package code in a list of the codes seen (`PACKAGE_CODES`); an unseen code is an error to fix by adding it. The LAE5UM-45F has no pinout on disk. Regenerate with `tools/gen_known.py` when a vendor revises a file.
-|Leaded packages |Drawn as a pin ring (see "Leaded packages: done" below); square rings only.
+|Leaded packages |Drawn as a pin ring (see "Leaded packages: done" below); square by default, rectangular with `--ring-sides`.
 |Other vendors |Supply, NC and RESERVED are recognised by Lattice's names; legend and colours name VCC, VCCAUX, VCCIO. See the end of "Supported packages".
 |Net names with `/` |`ballmap netlist` cuts a net name at the last `/` (it removes the sheet path); a net whose own name contains `/` is shortened.
 |Pin list must be complete |Every ball of the package exactly once. Deliberate (design.adoc); a `--allow-missing` option would be a change of behaviour.
@@ -98,12 +98,22 @@ Per vendor the method of 2026-12-16 applies (`doc/ball-naming-survey.adoc`): fet
 
 Packages with pins round a square body (TQFP, LQFP, PQFP, QFN: the names are the numbers 1 to N) are drawn as a *pin ring*: counter-clockwise seen from above, pin 1 at the top of the left side with a black dot, an n + 2 by n + 2 cell ring with empty corners, a grey body with the package name, pin count and numbering note; the legend counts pins. Same cells, colours, groups and options as the ball grid; see "Leaded packages: the pin ring" in `doc/user-guide.adoc` and `Layout` in `src/cells.rs` and `src/scene.rs`. Drawn without error: every leaded package in the vendor files on disk (Lattice TQFP144, Altera E144 and Q240, Gowin QN/LQ/EQ, Efinix Q100 and Q144), by `tests/ring.rs`.
 
+Step 4 (2026-12-16, after the first ring): a *rectangular* ring (`--ring-sides ACROSS,DOWN`), an *exposed pad* (a name like `EP`, or pin N + 1 after a multiple of 4: drawn in the body), and `--scale F` for the page size of all outputs. The pin-1 position was checked against Lattice's TQFP144 drawing (FPGA-DS-02053 rev 8.0, figure 80: pin 1 indicator at the top left, pin 1 at the top of the left side); the counter-clockwise direction is the JEDEC convention and is not shown in that drawing.
+
 Open points:
 
-* *Square rings only:* N must be 4 x n with n at least 2, and the pins 1 to N without gaps. A rectangular package (a different count per side) or a QFN with an exposed pad listed as pin N+1 is refused with a message.
-* *No package outline data:* the body is a plain square with no body size, pin pitch or lead style; the ring does not scale with the real package.
-* *Pin 1 convention:* top of the left side, counter-clockwise, the usual JEDEC drawing; not checked against each vendor's package drawings (Lattice's, for example, show the pin-1 corner in the bottom view).
-* *Big pages:* a 240-pin package is about 4800 x 4300 units (PNG 20 MB-class); there is no scaling option.
+* *Rectangular rings need the sides from the user:* the file has only the pin numbers. None of the vendor files on disk has a rectangular package or an exposed pad listed (every leaded package on disk is a square ring of 4 x n pins), so these two features are tested on made-up packages only.
+* *No package outline data:* the body is a plain rectangle with no body size, pin pitch or lead style; the ring does not scale with the real package (`--scale` scales the page).
+* *Pin-1 check:* one vendor's drawing (Lattice); the others were not checked.
+
+== Release and portability: done (2026-12-16, step 5 of the plan)
+
+* *Font:* `--font NAME` (case-insensitive; the same family in SVG, PNG and PDF; an error that lists the usual choices when it is not installed). Without it the first installed of Helvetica, Arial, Liberation Sans, DejaVu Sans. The fonts are still the system's: the tool bundles none (a bundled DejaVu Sans would make output identical on every machine; the licence allows it; not done).
+* *Shell completions and manual page:* `ballmap completions SHELL`, `ballmap man` (clap_complete, clap_mangen).
+* *Installing:* `cargo install --path . --locked` checked on a clean copy; the RPM (Fedora 45) and the registry are the gitea-coordinator's setup (`doc/releasing.adoc`).
+* *Sample images:* `doc/images/*.svg`, made from the made-up examples by `tools/make_images.sh` and shown in `README.md`.
+* *Release procedure:* `doc/releasing.adoc` (the checks, the version, the tag) and `CHANGELOG.md`.
+* *Legend wording:* "1 ball", "1 pin" in the singular.
 
 == Constraint files: done (2026-12-16, step 2 of the plan)
 

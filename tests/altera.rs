@@ -77,7 +77,7 @@ fn legend_uses_altera_supply_names() {
     let f = font::Font::system().expect("a sans-serif font");
     let sc = scene::build_scene_with(&cs, &col, "t", "F016", &f, &scene::View::package("F016").for_vendor(p.vendor)).unwrap();
     let s = svg::write_svg(&sc);
-    assert!(s.contains("VCCINT: 1 balls") && s.contains("VCCIO: 1 balls") && s.contains("bank 1: 3 balls"), "legend");
+    assert!(s.contains("VCCINT: 1 ball</text>") && s.contains("VCCIO: 1 ball</text>") && s.contains("bank 1: 3 balls"), "legend");
 }
 
 fn altera_files() -> Vec<std::path::PathBuf> {

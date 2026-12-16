@@ -16,16 +16,36 @@ pub fn pick<'a>(present: impl IntoIterator<Item = &'a str>) -> Result<String> {
     }
 }
 
+/// The installed spelling of a family the user asked for (case-insensitive), or an error that lists what is installed
+/// of the preferred families.
+pub fn check_installed(family: &str, installed: &[&str]) -> Result<String> {
+    if let Some(f) = installed.iter().find(|n| n.eq_ignore_ascii_case(family)) {
+        return Ok((*f).to_string());
+    }
+    let preferred: Vec<&str> = FAMILIES.iter().copied().filter(|f| installed.contains(f)).collect();
+    bail!("the font {family:?} is not installed; of the usual choices these are: {}", if preferred.is_empty() { "none".to_string() } else { preferred.join(", ") })
+}
+
 pub struct Font {
     pub family: String,
     db: fontdb::Database,
 }
 
 impl Font {
+    /// The first installed of the preferred families.
     pub fn system() -> Result<Font> {
+        Font::system_with(None)
+    }
+
+    /// The family named (it must be installed), or the first installed of the preferred ones.
+    pub fn system_with(family: Option<&str>) -> Result<Font> {
         let mut db = fontdb::Database::new();
         db.load_system_fonts();
-        let family = pick(db.faces().flat_map(|f| f.families.iter().map(|(n, _)| n.as_str())))?;
+        let installed: Vec<&str> = db.faces().flat_map(|f| f.families.iter().map(|(n, _)| n.as_str())).collect();
+        let family = match family {
+            Some(f) => check_installed(f, &installed)?,
+            None => pick(installed.iter().copied())?,
+        };
         Ok(Font { family, db })
     }
 

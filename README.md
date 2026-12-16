@@ -6,6 +6,25 @@ It was written for the ionboard PCB project (a Lattice ECP5 LFE5U-85F on a CABGA
 
 Vendors: Lattice (ECP5 pinout CSV), AMD/Xilinx (7 series and Zynq UltraScale+ package files), Altera/Intel (pin-out text and spreadsheet files), Gowin and Efinix (pinout workbooks).
 
+![A ball grid: nets from a pin list, coloured by group](doc/images/grid-board.svg)
+
+## Install
+
+From the Fedora 45 package repository:
+
+```sh
+sudo curl -o /etc/yum.repos.d/ballmap-fc45.repo https://rpm.palsenberg.com/fc45.repo
+sudo dnf install ballmap
+```
+
+or from source (Rust, see Requirements):
+
+```sh
+cargo install --path . --locked      # ~/.cargo/bin/ballmap
+ballmap completions bash > ~/.local/share/bash-completion/completions/ballmap   # also zsh, fish, elvish, powershell
+ballmap man > ~/.local/share/man/man1/ballmap.1
+```
+
 ## Quick start
 
 ```sh
@@ -40,6 +59,15 @@ ballmap --pinout ecp5u85pinout.csv --package CABGA554 --pins pins.csv \
         --title "ECP5 CABGA554" --out map
 ```
 
+### What it draws
+
+| | |
+|---|---|
+| ![Package view](doc/images/grid-package.svg) | ![From a constraint file](doc/images/grid-constraints.svg) |
+| ![A pin ring](doc/images/ring-board.svg) | ![A rectangular ring](doc/images/ring-rect.svg) |
+
+The pictures are made from the made-up examples in `examples/` (`tools/make_images.sh`); a real package has hundreds of cells.
+
 ## Documents
 
 The documents are AsciiDoc (`.adoc`).
@@ -51,6 +79,8 @@ The documents are AsciiDoc (`.adoc`).
 | [`doc/design.adoc`](doc/design.adoc) | How the program is built: modules, the drawing layouts, fonts, tests. |
 | [`doc/testing.adoc`](doc/testing.adoc) | The tests, the vendor data folder (`BALLMAP_DATA`), where each file came from, and how the built-in layouts are rebuilt. |
 | [`doc/ball-naming-survey.adoc`](doc/ball-naming-survey.adoc) | Evidence that vendors name balls the same way, and that package gaps are fixed; its limits. |
+| [`doc/releasing.adoc`](doc/releasing.adoc) | How a release is made: the checks, the tag, the RPM build, installing from source. |
+| [`CHANGELOG.md`](CHANGELOG.md) | What changed in each version. |
 | [`HANDOVER.adoc`](HANDOVER.adoc) | State, history, decisions, known limits and open items, for whoever takes the tool over. |
 | [`examples/`](examples) | Made-up example packages, pin lists, group and constraint files; they need no vendor file. |
 
