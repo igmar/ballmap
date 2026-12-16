@@ -12,7 +12,7 @@ Written 2026-12-16 by brd-coordinator of the ionboard project, for whoever takes
 * *Packages:* any BGA package in a Lattice-layout pinout CSV, an AMD 7-series package file or an Altera pin-out file; built-in layouts: ECP5 CABGA256, 381, 554, 756, CSFBGA285; AMD FTG256, CPG236, CSG325, FGG484, FBG484; Altera Cyclone III/IV E F256, U256, F484, U484, F780, M164; Gowin MG160, UG169, MG196, PG256, UG324, PG484; Efinix Trion F49, F81, F169, F256, F324, F400, F484, F576. Leaded packages and other vendors are not supported (user guide, "Supported packages").
 * *Outside this repository, needed to run the full tests:* Lattice's pinout `ecp5u85pinout.csv` (`$BALLMAP_PINOUT`), the AMD package files (`$BALLMAP_AMD_DIR`, default `$HOME/projects/msxdoc/fpga/amd`, folders `artix7` and `kintex7`), the Gowin workbooks (`$BALLMAP_GOWIN_DIR`, default `$HOME/projects/msxdoc/fpga/gowin`), the Efinix workbooks (`$BALLMAP_EFINIX_DIR`, default `$HOME/projects/msxdoc/fpga/efinix`, folder `trion`) and the Altera files (`$BALLMAP_ALTERA_DIR`, default `$HOME/projects/msxdoc/fpga/altera`, folders `cyclone4e`, `cyclone3` and `max10`; the user's Cyclone IV E `.xls` files are in `cyclone3`, and `max10/10m02dc.xlsx` was unpacked from the user's zip); not committed because they are vendor data.
 * *Built-in layouts (2026-12-16, after the move):* the ball positions of the five ECP5 BGA packages are built in (`src/known.rs`, generated); a pinout whose package differs from them gives a warning; `ballmap packages` prints them. Evidence: all ten ECP5 pinout files agree (`doc/ball-naming-survey.adoc`, part 3). Vendor naming survey: the JEDEC scheme is common to Lattice, AMD and Efinix (same survey).
-* *Open:* no license is set; the first commit is to be made; the known limits below.
+* *Open:* the known limits below; nothing else is blocking. The ionboard repository still has `tools/ballmap` (the user removes it themselves).
 * *Where to look first:* `README.adoc`, `doc/user-guide.adoc`, `doc/input-formats.adoc`, `doc/design.adoc`.
 
 == Commands to know
@@ -75,7 +75,7 @@ The map the tool replaced was a hand-made `ecp5u85_bg554_ball_map_v4.pdf` (2026-
 |Tests need an outside file |19 golden tests need the Lattice ECP5U-85 file. The 4 example tests do not. Making the suite self-contained would need a small made-up fixture of the same layout with a golden map of its own.
 |Font dependence |PNG and PDF need one of four fonts installed; the picture differs slightly between machines that have different ones (the golden tests check layout and text, not pixels).
 |Only the CABGA554 and CABGA756 have layout tests |The other packages ran without error and produced the page size the grid predicts; no one compared them with the vendor's package drawings.
-|License |None set in `Cargo.toml`. The code is the ionboard project's; the user decides.
+|License |MIT (the user, 2026-12-16): `LICENSE`, `license = "MIT"` in `Cargo.toml`. The vendors' pinout files are not covered by it and are not in the repository.
 |Repository |No commit yet; `.gitignore` holds `target/`. `Cargo.lock` is to be committed (the tool is a program).
 |===
 

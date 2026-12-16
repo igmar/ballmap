@@ -2,6 +2,7 @@
 name = "ballmap"
 version = "0.1.0"
 edition = "2021"
+license = "MIT"
 description = "FPGA ball-map drawing from a vendor pinout and a pin list"
 
 [dependencies]

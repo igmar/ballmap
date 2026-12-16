@@ -57,3 +57,7 @@ It draws ball-grid packages (BGA) and leaded packages (QFP, QFN: a ring of pins 
 == Status
 
 Version 0.1.0. All 83 tests pass and `cargo clippy --all-targets` is clean (2026-12-16). Tested on Lattice ECP5, AMD 7-series and Altera Cyclone III/IV E and MAX 10 Gowin GW1N/GW2A and Efinix Trion pinout files only; see "Supported packages" in the user guide for what that means.
+
+== License
+
+MIT; see `LICENSE`. The vendors' pinout files that the tests and the survey read are the vendors' data and are not part of this repository.
