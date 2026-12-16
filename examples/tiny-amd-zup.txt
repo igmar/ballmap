@@ -1,0 +1,24 @@
+--  Made-up file in the layout of AMD's Zynq UltraScale+ package files: comments start with two
+--  hyphens, six columns, and the pin total has no comma. Not a real device.
+--
+--  Device   : xczu0egsfvc016/xazu0egsfvc016
+--
+Pin   Pin Name                            Memory Byte Group  Bank  I/O Type  Super Logic Region
+A1    GND                                 NA                 NA    NA        NA
+A2    IO_L1N_AD0N_26                      NA                 26    HD        NA
+A3    IO_L1P_AD0P_26                      NA                 26    HD        NA
+A4    VCCINT                              NA                 NA    NA        NA
+B1    PS_MIO0_500                         NA                 500   PSIO      NA
+B2    VCC_PSINTFP                         NA                 NA    NA        NA
+B3    VCCO_PSIO0_500                      NA                 NA    NA        NA
+B4    NC                                  NA                 NA    NA        NA
+C1    PUDC_B                              NA                 0     CONFIG    NA
+C2    MGTAVTT                             NA                 NA    NA        NA
+C3    IO_L2N_AD1N_26                      NA                 26    HD        NA
+C4    VCCO_26                             NA                 NA    NA        NA
+D1    GNDADC                              NA                 NA    NA        NA
+D2    VCCAUX                              NA                 NA    NA        NA
+D3    IO_L2P_AD1P_26                      NA                 26    HD        NA
+D4    GND                                 NA                 NA    NA        NA
+
+Total Number of Pins 16

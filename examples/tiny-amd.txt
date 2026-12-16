@@ -1,4 +1,4 @@
-Device/Package xcdemodmo016 1/1/2020 00:00:00                                                                       
+Device/Package xcdemoftg016 1/1/2020 00:00:00                                                                       
                                                                                                         
 Pin  Pin Name                      Memory Byte Group  Bank  VCCAUX Group  Super Logic Region  I/O Type  No-Connect
 A1   GND                           NA                 NA    NA            NA                  NA        NA

@@ -11,14 +11,29 @@ use crate::vendor::Vendor;
 use anyhow::{bail, Result};
 use std::collections::BTreeMap;
 
-/// The header row of a package sheet: `Bank Number | Pin Name...`.
-fn header_of(s: &Sheet) -> Option<usize> {
-    s.rows.iter().take(6).position(|r| r.first().is_some_and(|c| c == "Bank Number") && r.get(1).is_some_and(|c| c.starts_with("Pin Name")))
+/// The columns of a package sheet.
+struct Cols {
+    header: usize,
+    bank: usize,
+    name: usize,
+    ball: usize,
+    config: Option<usize>,
 }
 
-/// The ball column: the first header cell that ends in digits and starts with capitals (`FBGA256`, `LQFP144`).
-fn ball_col(header: &[String]) -> Option<usize> {
-    header.iter().position(|h| h.len() >= 4 && h.chars().next().is_some_and(|c| c.is_ascii_uppercase()) && h.chars().last().is_some_and(|c| c.is_ascii_digit()))
+/// The header row of a package sheet: `Bank Number | Pin Name...` (the Trion sheets start at column 0; the Titanium and
+/// Topaz sheets have a numbering column in front, so `Bank Number` is in column 1) and the ball column: the first
+/// header cell after it that starts with capitals and ends in digits (`FBGA256`, `WLCSP64`, `LQFP144`).
+fn cols_of(s: &Sheet) -> Option<Cols> {
+    for (header, r) in s.rows.iter().enumerate().take(6) {
+        let Some(bank) = r.iter().position(|c| c == "Bank Number") else { continue };
+        if !r.get(bank + 1).is_some_and(|c| c.starts_with("Pin Name")) {
+            continue;
+        }
+        let ball = r.iter().skip(bank + 2).position(|h| h.len() >= 4 && h.chars().next().is_some_and(|c| c.is_ascii_uppercase()) && h.chars().last().is_some_and(|c| c.is_ascii_digit()))? + bank + 2;
+        let config = r.iter().position(|h| h.starts_with("Configuration"));
+        return Some(Cols { header, bank, name: bank + 1, ball, config });
+    }
+    None
 }
 
 /// `T20F256` -> (`T20`, `F256`); the device is `T`, an optional `i` or `z`, and digits.
@@ -38,15 +53,18 @@ fn split_sheet_name(name: &str) -> Option<(&str, &str)> {
     Some(name.split_at(i + digits))
 }
 
-/// The package sheets: (device, package, sheet).
-fn package_sheets(sheets: &[Sheet]) -> Vec<(&str, &str, &Sheet)> {
+/// The package sheets: (device if the sheet name has one, package, sheet, columns). A sheet is named `T20F256` (Trion,
+/// and the Titanium Ti180) or just by the package (`F256`, `W64`: most Titanium and Topaz files; the device is then in
+/// the file name only). `Revision History` has no header row and is not a package.
+fn package_sheets(sheets: &[Sheet]) -> Vec<(Option<&str>, &str, &Sheet, Cols)> {
     sheets
         .iter()
         .filter_map(|s| {
-            let (d, p) = split_sheet_name(&s.name)?;
-            let hi = header_of(s)?;
-            ball_col(&s.rows[hi])?;
-            Some((d, p, s))
+            let cols = cols_of(s)?;
+            Some(match split_sheet_name(&s.name) {
+                Some((d, p)) => (Some(d), p, s, cols),
+                None => (None, s.name.as_str(), s, cols),
+            })
         })
         .collect()
 }
@@ -55,21 +73,19 @@ pub fn is_efinix_sheets(sheets: &[Sheet]) -> bool {
     !package_sheets(sheets).is_empty()
 }
 
-/// (pin name, ball) of the rows that have both.
-fn pins(s: &Sheet, hi: usize, bc: usize) -> impl Iterator<Item = (&Vec<String>, &str)> {
-    s.rows[hi + 1..].iter().filter_map(move |r| {
-        let name = r.get(1).map(String::as_str).unwrap_or("");
-        let ball = r.get(bc).map(String::as_str).unwrap_or("");
+/// (row, ball) of the rows that have both a pin name and a ball.
+fn pins<'a>(s: &'a Sheet, c: &'a Cols) -> impl Iterator<Item = (&'a Vec<String>, &'a str)> {
+    s.rows[c.header + 1..].iter().filter_map(move |r| {
+        let name = r.get(c.name).map(String::as_str).unwrap_or("");
+        let ball = r.get(c.ball).map(String::as_str).unwrap_or("");
         (!name.is_empty() && !ball.is_empty()).then_some((r, ball))
     })
 }
 
 pub fn list_efinix_sheets(sheets: &[Sheet]) -> Result<Vec<PackageInfo>> {
     let mut out = vec![];
-    for (_, package, s) in package_sheets(sheets) {
-        let hi = header_of(s).unwrap_or(0);
-        let bc = ball_col(&s.rows[hi]).unwrap_or(0);
-        let balls: Vec<&str> = pins(s, hi, bc).map(|(_, b)| b).collect();
+    for (_, package, s, c) in package_sheets(sheets) {
+        let balls: Vec<&str> = pins(s, &c).map(|(_, b)| b).collect();
         out.push(PackageInfo::from_balls(package.to_string(), balls.iter().copied()));
     }
     if out.is_empty() {
@@ -80,26 +96,23 @@ pub fn list_efinix_sheets(sheets: &[Sheet]) -> Result<Vec<PackageInfo>> {
 
 pub fn read_efinix_sheets(sheets: &[Sheet], package: &str) -> Result<Package> {
     let all = package_sheets(sheets);
-    let Some((device, _, s)) = all.iter().find(|(_, p, _)| *p == package) else {
-        let known: Vec<&str> = all.iter().map(|(_, p, _)| *p).collect();
+    let Some((device, _, s, c)) = all.iter().find(|(_, p, _, _)| *p == package) else {
+        let known: Vec<&str> = all.iter().map(|(_, p, _, _)| *p).collect();
         bail!("unknown package {package:?}; the workbook has {}", known.join(", "));
     };
-    let hi = header_of(s).unwrap_or(0);
-    let bc = ball_col(&s.rows[hi]).unwrap_or(0);
-    let cfg = s.rows[hi].iter().position(|h| h.starts_with("Configuration"));
     let mut balls = BTreeMap::new();
-    for (r, ball) in pins(s, hi, bc) {
-        let bank = match r.first().map(String::as_str).unwrap_or("") {
+    for (r, ball) in pins(s, c) {
+        let bank = match r.get(c.bank).map(String::as_str).unwrap_or("") {
             "" | "-" => "-".to_string(),
             b => b.strip_prefix("BANK").unwrap_or(b).to_string(),
         };
-        let pb = PkgBall { function: r[1].clone(), bank, dual: cfg.and_then(|c| r.get(c)).cloned().unwrap_or_default() };
+        let pb = PkgBall { function: r[c.name].clone(), bank, dual: c.config.and_then(|i| r.get(i)).cloned().unwrap_or_default() };
         if balls.insert(ball.to_string(), pb).is_some() {
-            bail!("Efinix workbook: ball {ball} appears twice in package {package} ({device})");
+            bail!("Efinix workbook: ball {ball} appears twice in package {package}");
         }
     }
     if balls.is_empty() {
         bail!("Efinix workbook: package {package} has no balls");
     }
-    Ok(Package { name: package.to_string(), balls, vendor: Vendor::Efinix, device: Some(device.to_string()) })
+    Ok(Package { name: package.to_string(), balls, vendor: Vendor::Efinix, device: device.map(str::to_string) })
 }

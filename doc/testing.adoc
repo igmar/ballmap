@@ -34,10 +34,10 @@ BALLMAP_DATA=/path/to/fpga cargo test --release -- --include-ignored
 |===
 |Vendor |Files |Source
 |Lattice |`fpga-sc-02032-2-0-ecp5u-12-pinout.csv`, `fpga-sc-02033-2-0-ecp5u-25-pinout.csv`, `fpga-sc-02034-3-0-ecp5u-45-pinout.csv`, `ecp5u85pinout.csv`, and `ecp5um-25`, `-45`, `-85`, `ecp5um5g-25`, `-45`, `-85` (`-pinout.csv`) |The ECP5 page on `www.latticesemi.com/ECP5` (documents FPGA-SC-02032 to 02034 and the UM/UM5G pinouts)
-|AMD |21 files `xc7<device><package>pkg.txt` (Artix-7 FTG256, CPG236, CSG325, FGG484, FBG484; Kintex-7 FBG484) |`download.amd.com/adaptive-socs-and-fpgas/developer/adaptive-socs-and-fpgas/package-pinout-files/a7packages/` and `k7packages/`
+|AMD |84 files `xc<device><package>pkg.txt`: Artix-7 (19), Kintex-7 (17), Spartan-7 (16), Zynq-7000 (17), Zynq UltraScale+ (15; folders `artix7`, `kintex7`, `spartan7`, `zynq7000`, `zynqup`) |`download.amd.com/adaptive-socs-and-fpgas/developer/adaptive-socs-and-fpgas/package-pinout-files/` folders `a7packages`, `k7packages`, `s7packages`, `z7packages`, `zuppackages`
 |Altera |`Ep4ce6.txt`, `Ep3c16.txt`, `ep4ce10/15/22/40/75.xls`, `10m02dc.xlsx` |Intel's pin-out page (it refuses scripted downloads: fetched by hand); the two text files as copies from `www.waveshare.com/wiki/Altera_Datasheets`
 |Gowin |`UG105` (GW1N-4), `UG107` (GW1N-1), `UG110` (GW2A-18), `UG113` (GW2A-55), `UG114` (GW1N-9), `UG115` (GW2AR-18), `UG803` (GW1NR-9), `UG824` (GW1NS-4/4C), each `... Pinout.xlsx` |`www.gowinsemi.com`, documentation database (needs a Gowin login)
-|Efinix |`t4`, `t8`, `t13`, `t20`, `t35`, `t55`, `t85`, `t120` `_pinout-v*.xlsx` |`www.efinixinc.com/docs/`, found through `www.efinixinc.com/support/docs.php`
+|Efinix |Trion `t4`, `t8`, `t13`, `t20`, `t35`, `t55`, `t85`, `t120`; Titanium `ti35` to `ti375` (13); Topaz `tz50` to `tz325` (7); each `<device>_pinout-v*.xlsx` (folders `trion`, `titanium`, `topaz`) |`www.efinixinc.com/docs/`, found through `www.efinixinc.com/support/docs.php`
 |===
 
 `doc/ball-naming-survey.adoc` gives the versions, sizes, what each file showed, and the limits.

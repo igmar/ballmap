@@ -109,3 +109,25 @@ fn every_efinix_file_reads_and_a_package_name_has_one_ball_set_per_family() {
     }
     assert!(shared >= 1, "the files should share at least one package name (F256)");
 }
+
+#[test]
+fn the_titanium_layout_has_a_numbering_column_and_bare_sheet_names() {
+    // Ti and Tz workbooks: the header row starts with an empty cell and a numbering column, `Bank Number` is in the
+    // second column, the sheets are named by the package alone, banks are `BL`, `TR`, ...
+    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/examples/tiny-efinix-ti.xlsx");
+    let src = pinout::load(path).unwrap();
+    assert_eq!(pinout::detect_source(&src), Vendor::Efinix);
+    let l = pinout::list_source(&src).unwrap();
+    let got: Vec<(&str, usize, bool, bool)> = l.iter().map(|p| (p.name.as_str(), p.balls, p.grid, p.ring)).collect();
+    assert_eq!(got, [("F16", 16, true, false), ("Q8", 8, false, true)]);
+    let p = pinout::read_source(&src, Some("F16")).unwrap();
+    assert_eq!(p.device, None, "the device is not in the sheet name");
+    assert_eq!(p.balls["A3"].function, "GPIOT_01");
+    assert_eq!(p.balls["A3"].bank, "TR");
+    assert_eq!(p.balls["A1"].dual, "TDI");
+    assert_eq!(p.balls["B1"].bank, "-");
+    let cs = cells::package_cells(&p);
+    let col = groups::colourise_banks(&cs);
+    let names: Vec<&str> = col.groups.iter().map(|g| g.name.as_str()).collect();
+    assert_eq!(names, ["bank BL", "bank BR", "bank TL", "bank TR"], "{names:?}");
+}

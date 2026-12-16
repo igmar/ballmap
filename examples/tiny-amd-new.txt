@@ -1,8 +1,8 @@
 #  Made-up file in the layout of AMD's newer package files: no Device/Package line,
 #  the device and package are named in a comment.
 #
-#  Device   : xcdemodmo016
-#  Package  : dmo016
+#  Device   : xcdemoftg016
+#  Package  : ftg016
 #
 Pin  Pin Name                      Memory Byte Group  Bank  VCCAUX Group  Super Logic Region  I/O Type  No-Connect
 A1   GND                           NA                 NA    NA            NA                  NA        NA

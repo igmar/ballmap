@@ -58,7 +58,7 @@ pin list CSV      --> pins::read_pins     --> ball -> net   (checked against the
 
 == Tests
 
-`cargo test` runs 75 tests and ignores 27; `cargo test -- --include-ignored` with `BALLMAP_DATA` set runs all 102 (`doc/testing.adoc`). The tests that read the vendors' real files are `#[ignore]`d with that reason; the rest use only the made-up files in `examples/`.
+`cargo test` runs 80 tests and ignores 27; `cargo test -- --include-ignored` with `BALLMAP_DATA` set runs all 107 (`doc/testing.adoc`). The tests that read the vendors' real files are `#[ignore]`d with that reason; the rest use only the made-up files in `examples/`.
 
 * `src/*` unit tests (9): the glob, the prefixes, the group file parser, the netlist reader, the vendors' name rules.
 * `tests/example.rs` (4), `tests/outputs.rs` (6): the Lattice-layout example; the SVG, PNG and PDF writers, the same font in all three, the text fit and a planted truncated net, without poppler.
@@ -66,7 +66,7 @@ pin list CSV      --> pins::read_pins     --> ball -> net   (checked against the
 * `tests/constraints.rs` (9), `tests/constraints_cli.rs` (4): the six formats on made-up files of the example package (they give identical assignments), comments, continuations, bus names, unsupported forms, errors with their line, two ports on one ball, a leaded package; the `constraints` subcommand and `--constraints` through the real binary.
 * `tests/ring.rs` (5): the pin numbering of the ring, the ring scene, the leaded sheets of the example workbooks; ignored: the Lattice TQFP144 and every leaded package of every vendor on disk.
 * `tests/package_view.rs` (6): the package list, a leaded package as a pin ring and bad numbering named, the package view; ignored: the bank counts of the Lattice CABGA554.
-* `tests/known.rs` (9): the built-in layouts of all five vendors (counts, gaps, the cross-vendor equality of full matrices); ignored: agreement with the Lattice file.
+* `tests/known.rs` (11): the built-in layouts of all five vendors (counts, gaps, the cross-vendor equality of full matrices); ignored: agreement with the Lattice file.
 * `tests/golden.rs` (16, all ignored): the Lattice ECP5U-85 file and the ionboard v4 cells (`tests/golden/`): grid and page size, overrides, text fit, PDF content with poppler, planted faults.
 
 Shared helper: `tests/common/mod.rs` finds the data folder. An ignored test run without `BALLMAP_DATA` fails with the instruction; it never silently passes.

@@ -130,3 +130,44 @@ fn full_matrices_of_one_size_have_one_set_of_names_in_every_vendor() {
     // 13 x 13 = 169 balls
     assert!(all_equal(sets(&[(Vendor::Gowin, "UG169"), (Vendor::Efinix, "F169")])));
 }
+
+#[test]
+fn counts_of_the_newer_amd_and_efinix_packages() {
+    // AMD: more 7-series packages (Spartan-7, Zynq-7000, Kintex-7) and four Zynq UltraScale+ ones; all full matrices.
+    let amd = [
+        ("CLG400", 400), ("CSGA225", 225), ("CSGA324", 324), ("CPGA196", 196), ("FTGB196", 196), ("FBG676", 676), ("FFG676", 676), ("FGGA676", 676),
+        ("FGGA484", 484), ("FBG900", 900), ("FFG900", 900), ("FFG901", 900), ("FFG1156", 1156), ("SBVA484", 484), ("SFVA625", 625), ("SFVC784", 784), ("FFVB1156", 1156),
+    ];
+    for (name, balls) in amd {
+        let k = packages::find(Vendor::Amd, name).unwrap_or_else(|| panic!("{name} not built in"));
+        assert_eq!((packages::balls(k).len(), packages::empty_positions(k)), (balls, 0), "{name}");
+    }
+    // A package name can be in several families of a vendor: Efinix F256 is a Trion, a Titanium and a Topaz package.
+    let fams: Vec<&str> = packages::find_all(Vendor::Efinix, "F256").iter().map(|k| k.family).collect();
+    assert!(fams.len() >= 2 && fams.contains(&"Trion") && fams.contains(&"Titanium"), "{fams:?}");
+    for (name, balls) in [("J361", 361), ("G400", 400), ("N900", 900), ("N1156", 1156), ("K484", 484), ("C529", 529), ("F100S3F2", 100)] {
+        let k = packages::find(Vendor::Efinix, name).unwrap_or_else(|| panic!("{name} not built in"));
+        assert_eq!((packages::balls(k).len(), packages::empty_positions(k)), (balls, 0), "{name}");
+    }
+}
+
+/// More sizes of the cross-vendor finding, from the AMD and Efinix families added later.
+#[test]
+fn more_full_matrices_have_one_set_of_names_in_every_vendor() {
+    let all = |v: Vendor, n: &str| -> Vec<std::collections::BTreeSet<String>> {
+        let found = packages::find_all(v, n);
+        assert!(!found.is_empty(), "{n} not built in");
+        found.iter().map(|k| packages::balls(k)).collect()
+    };
+    let same = |list: &[(Vendor, &str)]| {
+        let sets: Vec<_> = list.iter().flat_map(|(v, n)| all(*v, n)).collect();
+        assert!(sets.windows(2).all(|w| w[0] == w[1]), "{list:?}");
+    };
+    same(&[(Vendor::Amd, "CPGA196"), (Vendor::Amd, "FTGB196"), (Vendor::Gowin, "MG196")]); // 14 x 14
+    same(&[(Vendor::Amd, "CSGA225"), (Vendor::Efinix, "F225")]); // 15 x 15
+    same(&[(Vendor::Amd, "CLG400"), (Vendor::Efinix, "F400"), (Vendor::Efinix, "G400")]); // 20 x 20
+    same(&[(Vendor::Amd, "FBG676"), (Vendor::Amd, "FFG676"), (Vendor::Amd, "FGGA676"), (Vendor::Efinix, "N676")]); // 26 x 26
+    same(&[(Vendor::Amd, "FBG900"), (Vendor::Amd, "FFG900"), (Vendor::Amd, "FFG901"), (Vendor::Efinix, "N900")]); // 30 x 30
+    same(&[(Vendor::Amd, "FFG1156"), (Vendor::Amd, "FFVB1156"), (Vendor::Efinix, "N1156")]); // 34 x 34
+    same(&[(Vendor::Amd, "SBVA484"), (Vendor::Amd, "FGGA484"), (Vendor::Efinix, "J484"), (Vendor::Efinix, "K484"), (Vendor::Efinix, "L484"), (Vendor::Efinix, "N484")]); // 22 x 22
+}

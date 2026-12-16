@@ -13,7 +13,7 @@ the script stops. Rows run from the first to the
 last row of the JEDEC lettering, empty rows included; each row is a string of `o` (ball) and `.` (no ball),
 column 1 first.
 """
-import csv, io, re, sys
+import csv, io, os, re, sys
 
 JED = "ABCDEFGHJKLMNPRTUVWY"
 SEQ = list(JED) + [a + b for a in JED for b in JED]
@@ -32,11 +32,27 @@ def read_lattice(path):
     return ("Lattice", "ECP5"), out
 
 
+PACKAGE_CODES = ["clg", "cpg", "cpga", "csg", "csga", "fbg", "ffg", "fgg", "fgga", "ftg", "ftgb", "sbg",
+                 "sbva", "sfva", "sfvc", "ubva", "fbvb", "ffvb", "ffvc", "ffvf"]  # as in src/amd.rs
+
+
+def split_amd(devpkg):
+    """`xc7a35tftg256` -> (`xc7a35t`, `FTG256`); `xczu3egsfvc784/xazu3egsfvc784` -> (`xczu3eg`, `SFVC784`)."""
+    devpkg = devpkg.split("/")[0].removesuffix(".pkg")
+    m = re.fullmatch(r"(.*?)([a-z]+)([0-9]{3,4})", devpkg)
+    before = devpkg[: len(devpkg) - len(m.group(3))] if m else ""
+    for n in range(6, 1, -1):
+        if len(before) > n and before[-n:] in PACKAGE_CODES:
+            return before[:-n], before[-n:].upper() + m.group(3)
+    sys.exit(f"{devpkg}: unknown AMD package code")
+
+
 def read_amd(path):
-    balls, dev, body = set(), None, False
+    balls, dev, body, total = set(), None, False, None
+    comment = lambda l: l.startswith("#") or l.startswith("--")
     for line in open(path, encoding="utf-8", errors="replace").read().replace("\r", "").split("\n"):
-        if line.startswith("#"):
-            m = re.match(r"#\s*Device\s*:\s*(\S+)", line)
+        if comment(line):
+            m = re.match(r"[#-]+\s*Device\s*:\s*(\S+)", line)
             if m and dev is None:
                 dev = m.group(1)
             continue
@@ -48,13 +64,14 @@ def read_amd(path):
         elif line.startswith("Pin ") and "Pin Name" in line:
             body = True
         elif line.startswith("Total Number of Pins"):
-            total = int(line.split(",")[1])
+            total = int(re.split(r"[,\s]+", line.strip())[-1])
         elif body:
             balls.add(line.split()[0])
-    m = re.fullmatch(r"(.*?)([a-z]{3}[0-9]{3,4})", dev)
-    if not m or total != len(balls) or not all(GRID.fullmatch(b) for b in balls):
-        sys.exit(f"{path}: not a usable AMD 7-series package file")
-    return ("AMD", "7 series"), {m.group(2).upper(): balls}
+    device, package = split_amd(dev)
+    if total != len(balls) or not all(GRID.fullmatch(b) for b in balls):
+        sys.exit(f"{path}: not a usable AMD package file")
+    family = "Zynq UltraScale+" if device.startswith("xczu") else "7 series"
+    return ("AMD", family), {package: balls}
 
 
 def norm(c):
@@ -137,23 +154,30 @@ def read_gowin(path):
 def read_efinix(path):
     import openpyxl
     wb = openpyxl.load_workbook(path, read_only=True)
-    family, out = None, {}
+    base = os.path.basename(path).lower()
+    family = "Titanium" if base.startswith("ti") else "Topaz" if base.startswith("tz") else "Trion"
+    out = {}
     for ws in wb.worksheets:
-        m = re.fullmatch(r"(T[iz]?[0-9]+)(.+)", ws.title)
-        if not m:
-            continue
         rows = [[norm(c) if c is not None else "" for c in r] for r in ws.iter_rows(values_only=True)]
-        hi = next((i for i, r in enumerate(rows[:6]) if r and r[0] == "Bank Number"), None)
-        if hi is None:
+        hdr = None
+        for i, r in enumerate(rows[:6]):
+            if "Bank Number" in r:
+                bn = r.index("Bank Number")
+                if len(r) > bn + 1 and r[bn + 1].startswith("Pin Name"):
+                    hdr = (i, bn)
+                    break
+        if hdr is None:
             continue
-        bc = next((i for i, h in enumerate(rows[hi]) if len(h) >= 4 and h[0].isupper() and h[-1].isdigit()), None)
+        i, bn = hdr
+        bc = next((k for k, h in enumerate(rows[i]) if k >= bn + 2 and len(h) >= 4 and h[0].isupper() and h[-1].isdigit()), None)
         if bc is None:
             continue
-        family = {"Ti": "Titanium", "Tz": "Topaz"}.get(m.group(1)[:2], "Trion")
-        balls = {r[bc] for r in rows[hi + 1:] if len(r) > bc and len(r) > 1 and r[1] and r[bc]}
+        m = re.fullmatch(r"(T[iz]?[0-9]+)(.+)", ws.title)
+        package = m.group(2) if m else ws.title
+        balls = {r[bc] for r in rows[i + 1:] if len(r) > bc and len(r) > bn + 1 and r[bn + 1] and r[bc]}
         if balls and all(GRID.fullmatch(b) for b in balls):
-            out[m.group(2)] = balls
-    return ("Efinix", family or "Trion"), out
+            out[package] = balls
+    return ("Efinix", family), out
 
 
 def main():

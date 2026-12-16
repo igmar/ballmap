@@ -232,3 +232,19 @@ The question of 2026-12-16 was whether vendors name the balls the same way when 
 * What is *not* a common convention: the supply and function names (`VCCIO`, `VCCO`, `VCCX`, `VCCINT`), the file formats, and the markers for pads without a ball.
 
 Limits: five vendors, all FPGA; the data is the layouts built in (two to ten device files each). JEDEC's own standard was not read (part 2).
+
+== Validation, part 8 (2026-12-16): more AMD families, Efinix Titanium and Topaz
+
+With the user's yes, 65 more AMD package files and 20 more Efinix workbooks (7.9 MB; AMD: `download.amd.com/.../package-pinout-files/` folders `s7packages`, `z7packages`, `k7packages`, `zuppackages`; Efinix: `www.efinixinc.com/docs/`) were fetched into `/home/igmar/projects/msxdoc/fpga/amd/{spartan7,zynq7000,kintex7,zynqup}` and `.../efinix/{titanium,topaz}`. The AMD set is now 84 files (Artix-7 19, Kintex-7 17, Spartan-7 16, Zynq-7000 17, Zynq UltraScale+ 15), the Efinix set 28 (Trion 8, Titanium 13, Topaz 7). They are the vendors' data and are not committed.
+
+*What was new in the files:*
+
+* AMD *4-letter package codes* (CPGA, CSGA, FGGA, FTGB, SBVA, SFVA, SFVC, FBVB, FFVB, FFVC, FFVF) and device names ending in a letter that looks like part of a code (`xc7z014s` + `CLG400`, `xczu3eg` + `SFVC784`): the package is looked up in a list of the codes seen, longest first. A package named CSG325 has 324 balls and CSGA324 also 324: the names do not give the count.
+* The *Zynq UltraScale+ format*: `--` comments, six columns, `Total Number of Pins 784` without a comma, the device named twice (`xczu3egsfvc784/xazu3egsfvc784`). Some Spartan-7 files write `xc7s50fgga484.pkg`.
+* The *Efinix Titanium and Topaz format*: a numbering column in front (so `Bank Number` is in column 1), sheets named by the package alone (`F256`) in most files, banks named `BL`, `TR` and the like.
+
+*Result.* One ball set per package name within each family, in every package that two or more device files carry (the generator stops otherwise, and it did not). The built-in table grew from 28 to 74 packages: AMD 22 (7 series 18, Zynq UltraScale+ 4), Efinix 35 (Trion 8, Titanium 17, Topaz 10). Every new AMD and Efinix package is a *full matrix* (no empty positions): 7 x 7 to 34 x 34.
+
+*Cross-vendor, extended.* Full matrices of one ball count have identical names in every vendor in which they occur (`tests/known.rs`): 196 balls (AMD CPGA196 and FTGB196, Gowin MG196); 225 (AMD CSGA225, Efinix F225); 400 (AMD CLG400, Efinix F400 and G400); 676 (AMD FBG676, FFG676, FGGA676, Efinix N676); 900 (AMD FBG900, FFG900 and FFG901, Efinix N900); 1156 (AMD FFG1156 and FFVB1156, Efinix N1156); and 484 now also AMD SBVA484 and Efinix J484, K484, L484, N484. Together with part 7 this is ten matrix sizes, five vendors. *No counter-example* was found: no two layouts with the same ball count and different names.
+
+Limits: AMD's Kintex and Virtex UltraScale and UltraScale+ files (their folder names on the server are not known), Virtex-7, Artix UltraScale+ and Versal were not fetched; Zynq UltraScale+ rests on 15 files in 4 built-in packages (2 to 3 devices each); the Efinix Titanium and Topaz data is from v0.x to v2.x workbooks (several are early versions: Ti70 v0.3, Ti85 v0.7, Tz50 v0.3, Tz325 v0.2) and may change.

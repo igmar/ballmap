@@ -69,12 +69,12 @@ K12  IO_0_14                       NA                 14    NA            NA    
 Total Number of Pins, 256
 ----
 
-* *Comment lines* start with `#`. Newer files begin with a licence text in comment lines and have no `Device/Package` line; the device and package are then in the comment `#  Device   : xc7a12tcsg325`.
-* *Device and package:* the name `xc7a35tftg256` is split into the device `xc7a35t` and the package `FTG256`: the package is the last three letters and three or four digits (the 7-series naming). Other names are an error.
-* *Ball lines:* whitespace-separated; the first four columns are used: pin (the ball name), pin name (the package function), memory byte group (ignored), bank (`NA` means none). The last column, `No-Connect`, may be a list with spaces (`7A50T, 7A35T`) and is ignored.
-* *Total:* a line `Total Number of Pins, N` (some files `Total Number of Pins Generated, N`); the number must equal the number of ball lines.
-* *Errors:* no header, a line with fewer than seven columns, a ball twice, a total that does not match.
-* *Supply, no-connect and reserved balls* are recognised by the function name: `GND*` and `RSVDGND` are ground; `VCCO_*` the I/O supplies (one colour); `VCCINT` the core supply; `VCC*`, `MGTAVCC*`, `MGTAVTT*` (but not `MGTAVTTRCAL*`, a signal), `MGTVCCAUX*` other supplies; `NC` no-connect; other `RSVD*` reserved. Everything else is a signal ball.
+* *Comment lines* start with `#` (7 series) or with two hyphens `--` (Zynq UltraScale+). Newer 7-series files begin with a licence text in comment lines and have no `Device/Package` line; the device and package are then in the comment `#  Device   : xc7a12tcsg325`. The UltraScale+ files name the device twice: `--  Device   : xczu3egsfvc784/xazu3egsfvc784`; the first name is read.
+* *Device and package:* the name is split into the device and the package: `xc7a35tftg256` into `xc7a35t` and `FTG256`, `xc7z014sclg400` into `xc7z014s` and `CLG400`, `xczu3egsfvc784` into `xczu3eg` and `SFVC784`; a trailing `.pkg` is dropped (some Spartan-7 files). The package is the letters before the pin count, found in a *list of the package codes seen* (`PACKAGE_CODES` in `src/amd.rs`: clg, cpg, cpga, csg, csga, fbg, ffg, fgg, fgga, ftg, ftgb, sbg, sbva, sfva, sfvc, ubva, fbvb, ffvb, ffvc, ffvf), longest first, because a device name can end in a letter that looks like part of a code. A code that is not in the list is an error that says to add it.
+* *Ball lines:* whitespace-separated; the first four columns are used: pin (the ball name), pin name (the package function), memory byte group (ignored), bank (`NA` means none). The 7-series files have `VCCAUX Group`, `Super Logic Region`, `I/O Type` and `No-Connect` after that (the last may be a list with spaces, `7A50T, 7A35T`); the UltraScale+ files have only `I/O Type` and `Super Logic Region`. They are ignored.
+* *Total:* a line `Total Number of Pins, N` (some files `Total Number of Pins Generated, N`, the UltraScale+ ones `Total Number of Pins N`); the number must equal the number of ball lines.
+* *Errors:* no header, a line with fewer than four columns, a ball twice, a total that does not match, a package code that is not known.
+* *Supply, no-connect and reserved balls* are recognised by the function name: `GND*` and `RSVDGND` are ground; `VCCO_*` (also `VCCO_PSIO0_500`) the I/O supplies (one colour); `VCCINT` the core supply; `VCC*` (also the processor-system supplies `VCC_PSINTFP`, `VCC_PSAUX`), `MGTAVCC*`, `MGTAVTT*` (but not `MGTAVTTRCAL*`, a signal), `MGTVCCAUX*` other supplies; `NC` no-connect; other `RSVD*` reserved. Everything else is a signal ball.
 
 == 1c. The Altera (Intel) pin-out text file
 
@@ -133,13 +133,13 @@ BANK1A      | GPIOL_00_SS_N | SS_N                |                  |      | L0
 -           | GND       |                         |                  |      |              | T13     |
 ----
 
-* *Sheet name:* the device is `T`, an optional `i` (Titanium) or `z` (Topaz), and digits; the rest is the package name: `T20F256` is device `T20`, package `F256`. Sheets that do not fit (`Revision History`) are ignored.
-* *Header row:* the row whose first cell is `Bank Number` and second starts `Pin Name` (the third row). The optional columns differ by device and package (`MIPI Channels`, `DDR Interface`, `LVDS TX/RX Pairs`, `DDIO`, `Clock Region`). The *ball column* is the first header cell that starts with capitals and ends in digits: `FBGA256`, `WLCSP80`, `LQFP144`.
+* *Sheet name:* the Trion sheets (and the Titanium Ti180) are named by the device and the package: `T20F256` is device `T20`, package `F256`. Most Titanium and Topaz sheets are named by the package alone (`F256`, `W64`, `F100S3F2`); the device is then in the file name only (`ti60_pinout-v1.1.xlsx`). `Revision History` has no header row and is ignored.
+* *Header row:* the row (in the first six) that has a cell `Bank Number` followed by a cell starting `Pin Name`. The Trion sheets start at column 0; the *Titanium and Topaz sheets have a numbering column in front*, so `Bank Number` is in column 1 and every column is one place right. The optional columns differ by device and package (`MIPI Channels`, `DDR Interface`, `LVDS TX/RX Pairs`, `DDIO`, `Clock Region`). The *ball column* is the first header cell after the pin-name column that starts with capitals and ends in digits: `FBGA256`, `WLCSP64`, `LQFP144`.
 * *Rows:* every row with a pin name and a ball is a pin. A colour legend sits to the right of the table in the same rows and is not read.
-* *Banks:* `BANK1A` is bank `1A`; `-` (supply pins) is none. Banks are listed in the natural order (`1A`, `1B`, `2A`, ..., `10A`).
+* *Banks:* `BANK1A` is bank `1A`; the Titanium and Topaz files name them `BL`, `BR`, `TL`, `TR` and the like; `-` (supply pins) is none. Banks are listed in the natural order (`1A`, `1B`, `2A`, ..., `10A`).
 * *Kinds by pin name:* `GND*` (`GNDA_MIPI`) ground; `VCC` core; `VCCIO1A`, `VCCIO3A_3B_3C`, `VCCIO_DDR` I/O supplies (one colour); other `VCC*` (`VCCA_BR`, `VCCA_PLL`) other supplies; `VCCAUX` auxiliary; `NC` no-connect; everything else a signal (`GPIOL_00_SS_N`, `CDONE`, `REF_RES`, `MIPI0_RXDN0`). The configuration function (`SS_N`, `CBSEL0`) is kept but not drawn.
 * *Leaded sheets* (`LQFP144`, pin numbers) are leaded packages, listed as pin rings and drawn as such.
-* *Seen:* Trion T4, T8, T13, T20, T35, T55, T85 and T120. Titanium (`Ti..`) and Topaz (`Tz..`) workbooks were not fetched; their sheets may differ.
+* *Seen:* Trion T4, T8, T13, T20, T35, T55, T85, T120; Titanium Ti35, Ti60, Ti70, Ti85, Ti90, Ti95, Ti120, Ti125, Ti135, Ti165, Ti180, Ti240, Ti375; Topaz Tz50, Tz75, Tz100, Tz110, Tz170, Tz200, Tz325.
 
 == 2. The pin list (`--pins`)
 

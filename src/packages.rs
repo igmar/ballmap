@@ -12,6 +12,12 @@ pub fn find(vendor: Vendor, package: &str) -> Option<&'static Known> {
     KNOWN.iter().find(|k| k.vendor == vendor && k.package == package)
 }
 
+/// Every known layout of a vendor with this package name: a name can occur in several families (Efinix F256 is a
+/// Trion, a Titanium and a Topaz package).
+pub fn find_all(vendor: Vendor, package: &str) -> Vec<&'static Known> {
+    KNOWN.iter().filter(|k| k.vendor == vendor && k.package == package).collect()
+}
+
 /// Every known layout with this package name (any vendor).
 pub fn find_named(package: &str) -> Vec<&'static Known> {
     KNOWN.iter().filter(|k| k.package == package).collect()
@@ -38,20 +44,22 @@ pub fn empty_positions(k: &Known) -> usize {
 /// `None` when the package read from the pinout file has exactly the known ball set; otherwise a sentence
 /// that says how it differs.
 pub fn compare(pkg: &Package) -> Option<String> {
-    let k = find(pkg.vendor, &pkg.name)?;
-    let want = balls(k);
+    let all = find_all(pkg.vendor, &pkg.name);
+    let first = all.first()?;
     let got: BTreeSet<String> = pkg.balls.keys().cloned().collect();
-    if want == got {
+    if all.iter().any(|k| balls(k) == got) {
         return None;
     }
+    let want = balls(first);
     let extra: Vec<&String> = got.difference(&want).take(5).collect();
     let missing: Vec<&String> = want.difference(&got).take(5).collect();
+    let others = if all.len() > 1 { format!(" (and {} more known family layouts, none equal)", all.len() - 1) } else { String::new() };
     Some(format!(
-        "package {} in this file has {} balls, the known {} {} layout has {}; in the file only: {:?}; in the known layout only: {:?}",
+        "package {} in this file has {} balls, the known {} {} layout has {}{others}; in the file only: {:?}; in the known layout only: {:?}",
         pkg.name,
         got.len(),
-        k.vendor.name(),
-        k.family,
+        first.vendor.name(),
+        first.family,
         want.len(),
         extra,
         missing
