@@ -46,6 +46,33 @@ ballmap --pinout FILE --package NAME --pins FILE [options]
 
 Warnings go to standard error, one per line, `warning: ...`. The last line is always `N balls, M without ball` (the number of balls drawn and of grid positions with no ball). Any error stops the program with a message on standard error and a non-zero exit status; nothing is written for the outputs in that case, except that `--cells` may already have been written.
 
+=== Draw from a design's constraint file
+
+[source,sh]
+----
+ballmap --pinout ecp5u85pinout.csv --package CABGA554 --constraints board.lpf --title "my design" --out map
+ballmap constraints board.lpf --pinout ecp5u85pinout.csv --package CABGA554 --out pins.csv
+----
+
+A *constraint file* is the file a design gives its tool to place the ports on pins. `--constraints FILE` draws the ports of the design on the balls they are placed on, in place of `--pins`: you see which balls a design uses, and where its signals sit by bank and group. The two cannot be given together. The `constraints` subcommand writes the same information as a `ball,net` pin list (every ball of the package; `-` for the unused ones), which `--pins` and other tools read.
+
+Six formats are read, by the file's extension (`--constraints-format` / `--format` when the extension does not say):
+
+[cols="1,2,3"]
+|===
+|Extension |Tool |Statement read
+|`.lpf` |Lattice Diamond, nextpnr |`LOCATE COMP "led[0]" SITE "B2";`
+|`.xdc` |Xilinx Vivado |`set_property PACKAGE_PIN H16 [get_ports {led[0]}]` (also in `-dict {...}`)
+|`.ucf` |Xilinx ISE |`NET "led<0>" LOC = "H16";`
+|`.qsf` |Intel Quartus |`set_location_assignment PIN_A2 -to led[0]`
+|`.cst` |Gowin |`IO_LOC "led[0]" A2;`
+|`.pcf` |iCE40 |`set_io led[0] A2`
+|===
+
+Everything else in the file (clocks, I/O standards, timing, groups) is ignored. A site that is not a pin of the package is skipped with a count in a warning (an LPF also places PLLs: `SITE "PLL_TL0"`); a site that has the shape of a ball but is not one of the package (`Z9`) is an error that names the line. Two ports on one ball are both shown (`a & b`) with a warning. Groups work as for a pin list: by name prefix, or with `--same` and `--group`; the ports of a bus (`sdram_dq[27]`) form the group `SDRAM`. Exact syntax and limits: `doc/input-formats.adoc`, section 6.
+
+*Seen working:* the newmsx project's `board_ecp5.lpf` (233 `LOCATE COMP` lines) on the LFE5U-85F CABGA554: 231 ports on balls, every one on the ball that the project's own pin table gives; two PLL sites skipped.
+
 === Draw the package view (no pin list)
 
 [source,sh]

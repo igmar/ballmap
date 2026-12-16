@@ -6,7 +6,7 @@ Written 2026-12-16 by brd-coordinator of the ionboard project, for whoever takes
 == Resume
 
 * *What:* a Rust command-line tool that draws an FPGA ball map (SVG, PNG, PDF) from a vendor pinout CSV and a `ball,net` pin list; a KiCad XML netlist can be turned into the pin list. Version 0.1.0.
-* *State:* complete for its purpose. 62 tests pass, 27 more with the vendor files, clippy is clean (2026-12-16, rustc 1.99.1). It was moved on 2026-12-16 from `tools/ballmap` of the ionboard repository into this repository (copy; history of the four ionboard commits is *not* carried over, see below). *This repository has no commit yet.*
+* *State:* complete for its purpose. 75 tests pass, 27 more with the vendor files, clippy is clean (2026-12-16, rustc 1.99.1). It was moved on 2026-12-16 from `tools/ballmap` of the ionboard repository into this repository (copy; history of the four ionboard commits is *not* carried over, see below). *This repository has no commit yet.*
 * *Used for:* the ionboard board's ECP5 CABGA554 map. The latest one: `ionboard-handover/ecp5u85_bg554_ball_map_main-8d36fa4.pdf` (ionboard main `8d36fa4`, 2026-12-14).
 * *Vendors:* Lattice (ECP5 pinout CSV) and, since 2026-12-16, AMD/Xilinx 7 series (ASCII package files, one per device and package) Altera Cyclone III/IV E and MAX 10 (pin-out `.txt`, `.xls`, `.xlsx`; Intel blocks scripted downloads, the user fetched them) and Gowin GW1N and GW2A (pinout `.xlsx`; behind a Gowin login, the user fetched them) and Efinix Trion (pinout `.xlsx`, public). The vendor is detected from the file (`src/vendor.rs`, `src/amd.rs`, `src/altera.rs`). Leaded packages are drawn as pin rings (2026-12-16). Efinix is done for Trion. Gowin is done for GW1N and GW2A. Altera is done for Cyclone III/IV E and MAX 10 (the other Altera families, e.g. Cyclone V, were not seen).
 * *Packages:* any BGA package in a Lattice-layout pinout CSV, an AMD 7-series package file or an Altera pin-out file; built-in layouts: ECP5 CABGA256, 381, 554, 756, CSFBGA285; AMD FTG256, CPG236, CSG325, FGG484, FBG484; Altera Cyclone III/IV E F256, U256, F484, U484, F780, M164; Gowin MG160, UG169, MG196, PG256, UG324, PG484; Efinix Trion F49, F81, F169, F256, F324, F400, F484, F576. Leaded packages and other vendors are not supported (user guide, "Supported packages").
@@ -104,6 +104,17 @@ Open points:
 * *No package outline data:* the body is a plain square with no body size, pin pitch or lead style; the ring does not scale with the real package.
 * *Pin 1 convention:* top of the left side, counter-clockwise, the usual JEDEC drawing; not checked against each vendor's package drawings (Lattice's, for example, show the pin-1 corner in the bottom view).
 * *Big pages:* a 240-pin package is about 4800 x 4300 units (PNG 20 MB-class); there is no scaling option.
+
+== Constraint files: done (2026-12-16, step 2 of the plan)
+
+`--constraints FILE` (and the `constraints` subcommand, which writes a `ball,net` list) draws the ports of a design on the balls its constraint file places them on. Formats: Lattice LPF, Xilinx XDC and UCF, Quartus QSF, Gowin CST, iCE40 PCF (`src/constraints.rs`, `pins::from_assignments`; syntax in `doc/input-formats.adoc` section 6). Checked on the newmsx `board_ecp5.lpf`: 231 ports, all on the balls of the project's own pin table.
+
+Limits:
+
+* *Only the pin assignments are read.* Tcl variables, `source`, loops and wildcards in an XDC (`get_ports sw[*]`) are not evaluated; a command with several ports or a CST `IO_LOC` with several pins is an error with its line.
+* *Efinix constraint files (Interface Designer XML) are not read:* they name pin functions, which would need a mapping through the pinout (the data is there: pin name to ball). Open.
+* *The nets are the design's port names,* not a board's net names; for the board use the KiCad netlist.
+* *Sites:* a non-pin site (PLL, slice) is skipped with a count; the decision is by the shape of the name (letters and number for a grid, a number for a ring), so a ball named in an unusual way would be skipped silently if it looks like neither. The vendor pinouts all use the two shapes.
 
 == Moving it out of ionboard
 

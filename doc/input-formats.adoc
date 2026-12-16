@@ -208,3 +208,25 @@ C3,,RESERVED,res
 * The net of an NC or RESERVED ball is empty, whatever the pin list said.
 
 The repository's golden test (`tests/golden/v4_cells.csv`) is such a file.
+
+== 6. Constraint files (`--constraints`, `ballmap constraints`)
+
+A constraint file says which port of a design is placed on which pin. The program reduces it to *assignments* (port, site, line); every statement that is not a pin assignment is ignored.
+
+* *Comments:* `#` to the end of the line (every format but CST), `//` and `/* ... */` (LPF and CST). A `#` or `//` inside a quoted string is not a comment.
+* *Statements:* LPF, UCF and CST end with `;` and may span lines; XDC, QSF and PCF are one line each, a trailing backslash continuing the line. Several statements on one line are read (LPF).
+* *Keywords* are case-insensitive in LPF, UCF and CST.
+
+[cols="1,4"]
+|===
+|LPF |`LOCATE COMP "name" SITE "site";` (also `LOCATE PORT`). `LOCATE UGROUP ...`, `IOBUF`, `FREQUENCY`, `BLOCK` and the rest are ignored. The name may be a bus bit: `sdram_dq[27]`.
+|XDC |`set_property PACKAGE_PIN <pin> [get_ports <port>]`, the pin also inside `-dict {PACKAGE_PIN <pin> IOSTANDARD ...}`. The port may be bare, `{braced}` or `"quoted"`; one port per command (a braced list of several ports is an error with its line). `set_property IOSTANDARD ...`, `create_clock` and the rest are ignored.
+|UCF |`NET "name" LOC = "pin";`, quotes optional; attributes after a `\|` (`LOC=A3 \| IOSTANDARD = LVCMOS33`) are ignored. A bus bit is `led<0>`.
+|QSF |`set_location_assignment PIN_<pin> -to <name>`, the name bare, quoted or braced. `set_instance_assignment` and `set_global_assignment` are ignored.
+|CST |`IO_LOC "name" <pin>;`. One pin per port: `IO_LOC "bus" A2, A3;` is an error with its line. `IO_PORT` and attributes are ignored.
+|PCF |`set_io [--warn-no-port] <name> <pin>`; options starting with `-` are skipped.
+|===
+
+*Pins and sites.* The site is the ball (`B2`) of a ball grid or the pin number (`17`) of a leaded package, as the vendor names it. A site that does not have that shape (`PLL_TL0`, a slice `R17C10D`, a `LOCATE ... REGION`) is not a pin and is skipped; a site that has the shape but is not in the package is an error. *Efinix* constraint files are not read: they name the pin functions (`GPIOL_00`) through the Interface Designer's XML, which needs a mapping through the pinout.
+
+*Output of the `constraints` subcommand:* `ball,net`, one line per ball of the package, sorted by ball name; the net is empty-as-`-` when the design does not use the ball.

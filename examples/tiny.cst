@@ -1,0 +1,10 @@
+// Made-up Gowin CST for the TINY15 example package.
+IO_LOC "clk" A2;
+IO_PORT "clk" IO_TYPE=LVCMOS33 PULL_MODE=UP;
+IO_LOC "led0" A3;
+IO_LOC "led1" B1;
+/* the data bus */
+IO_LOC "data0" B2;
+IO_LOC "data1" C1;
+IO_LOC "data2" C2;
+IO_LOC "uart_tx" D3;

@@ -1,0 +1,9 @@
+# Made-up Xilinx ISE UCF for the TINY15 example package.
+NET "clk" LOC = "A2";
+NET led0 LOC=A3 | IOSTANDARD = LVCMOS33;
+NET "led1" LOC = "B1" | IOSTANDARD = LVCMOS33 ;
+NET "data0" LOC = B2;
+NET "data1" LOC = "C1";
+NET "data2" LOC = "C2";
+NET "uart_tx" LOC = "D3";
+TIMESPEC "TS_clk" = PERIOD "clk" 37.037 ns HIGH 50 %;

@@ -37,6 +37,7 @@ pin list CSV      --> pins::read_pins     --> ball -> net   (checked against the
 |`amd.rs` |Reader for AMD's ASCII package files (two layouts), detection (`is_amd`).
 |`sheets.rs` |Reads a workbook (`.xls`, `.xlsx`, `.xlsm`, `.ods`) as sheets of text rows (calamine). `pinout::load` picks text or workbook by extension; `Source` carries either.
 |`efinix.rs` |Reader for Efinix pinout workbooks: a sheet per package named by device and package, the ball column found by its header (`FBGA256`), banks `BANK1A` as `1A`.
+|`constraints.rs` |Reads a design's constraint file (six formats, comments and statements handled per format) into assignments (port, site, line). `pins::from_assignments` turns them into the net per ball of a package: pins and non-pin sites told apart by their shape, errors with their line, two ports on one ball joined.
 |`gowin.rs` |Reader for Gowin pinout workbooks (`Pin List` sheet, a column per package): `GND[n]` cells, `_R..` suffixes, two pads on one ball, the `LVDS` and `X16` columns that are not packages.
 |`altera.rs` |Reader for Altera's tab-separated pin-out files: header row, package columns (a column may serve two packages), shared-column handling, `is_altera`. The file is read as Latin-1 when it is not UTF-8 (`pinout::read_file`).
 |`known.rs` |Generated table of package layouts (rows of `o` and `.`), made by `tools/gen_known.py` from the vendor pinout files. Do not edit by hand.
@@ -57,11 +58,12 @@ pin list CSV      --> pins::read_pins     --> ball -> net   (checked against the
 
 == Tests
 
-`cargo test` runs 62 tests and ignores 27; `cargo test -- --include-ignored` with `BALLMAP_DATA` set runs all 89 (`doc/testing.adoc`). The tests that read the vendors' real files are `#[ignore]`d with that reason; the rest use only the made-up files in `examples/`.
+`cargo test` runs 75 tests and ignores 27; `cargo test -- --include-ignored` with `BALLMAP_DATA` set runs all 102 (`doc/testing.adoc`). The tests that read the vendors' real files are `#[ignore]`d with that reason; the rest use only the made-up files in `examples/`.
 
 * `src/*` unit tests (9): the glob, the prefixes, the group file parser, the netlist reader, the vendors' name rules.
 * `tests/example.rs` (4), `tests/outputs.rs` (6): the Lattice-layout example; the SVG, PNG and PDF writers, the same font in all three, the text fit and a planted truncated net, without poppler.
 * `tests/gowin.rs`, `altera.rs`, `amd.rs`, `efinix.rs`: each vendor's reader on a made-up file of its layout (detection, packages, banks, functions, kinds by name, errors, legend); the ignored test of each runs over the real files and checks that a package name has one ball set.
+* `tests/constraints.rs` (9), `tests/constraints_cli.rs` (4): the six formats on made-up files of the example package (they give identical assignments), comments, continuations, bus names, unsupported forms, errors with their line, two ports on one ball, a leaded package; the `constraints` subcommand and `--constraints` through the real binary.
 * `tests/ring.rs` (5): the pin numbering of the ring, the ring scene, the leaded sheets of the example workbooks; ignored: the Lattice TQFP144 and every leaded package of every vendor on disk.
 * `tests/package_view.rs` (6): the package list, a leaded package as a pin ring and bad numbering named, the package view; ignored: the bank counts of the Lattice CABGA554.
 * `tests/known.rs` (9): the built-in layouts of all five vendors (counts, gaps, the cross-vendor equality of full matrices); ignored: agreement with the Lattice file.

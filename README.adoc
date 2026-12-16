@@ -24,6 +24,13 @@ ballmap --pinout ecp5u85pinout.csv --list-packages
 ballmap --pinout ecp5u85pinout.csv --package CABGA554 --out pkg
 ----
 
+To see which balls a design uses, from its constraint file (Lattice LPF, Xilinx XDC and UCF, Quartus QSF, Gowin CST, iCE40 PCF):
+
+[source,sh]
+----
+ballmap --pinout ecp5u85pinout.csv --package CABGA554 --constraints board.lpf --out map
+----
+
 For a real board:
 
 [source,sh]
@@ -57,7 +64,7 @@ It draws ball-grid packages (BGA) and leaded packages (QFP, QFN: a ring of pins 
 
 == Status
 
-Version 0.1.0. 62 tests pass in a plain `cargo test`, 27 more with the vendors' files (`doc/testing.adoc`) and `cargo clippy --all-targets` is clean (2026-12-16). Tested on Lattice ECP5, AMD 7-series and Altera Cyclone III/IV E and MAX 10 Gowin GW1N/GW2A and Efinix Trion pinout files only; see "Supported packages" in the user guide for what that means.
+Version 0.1.0. 75 tests pass in a plain `cargo test`, 27 more with the vendors' files (`doc/testing.adoc`) and `cargo clippy --all-targets` is clean (2026-12-16). Tested on Lattice ECP5, AMD 7-series and Altera Cyclone III/IV E and MAX 10 Gowin GW1N/GW2A and Efinix Trion pinout files only; see "Supported packages" in the user guide for what that means.
 
 == License
 

@@ -1,5 +1,5 @@
 use anyhow::{Context, Result};
-use ballmap::{cells, font, groups, netlist, packages, pdf, pinout, pins, png, scene, svg};
+use ballmap::{cells, constraints, font, groups, netlist, packages, pdf, pinout, pins, png, scene, svg};
 use clap::{Parser, Subcommand};
 use std::{fs, io::Read};
 
@@ -26,6 +26,23 @@ enum Cmd {
         #[arg(long)]
         out: Option<String>,
     },
+    /// Read a design's constraint file and write the `ball,net` pin list of a package (every ball; `-` when unused)
+    Constraints {
+        /// The constraint file (.lpf, .xdc, .ucf, .qsf, .cst, .pcf)
+        file: String,
+        /// Format when the extension does not say: lpf, xdc, ucf, qsf, cst, pcf
+        #[arg(long)]
+        format: Option<String>,
+        /// The vendor pinout file of the device
+        #[arg(long)]
+        pinout: String,
+        /// The package (as for drawing)
+        #[arg(long)]
+        package: Option<String>,
+        /// Output CSV (default: stdout)
+        #[arg(long)]
+        out: Option<String>,
+    },
     /// List the packages whose ball layout is built in, or print one layout as a grid
     Packages {
         /// Package name, e.g. CABGA554; without it the packages are listed
@@ -41,9 +58,15 @@ struct Args {
     /// Package name, e.g. CABGA554 (Lattice, Altera: a column of the file; an AMD file holds one package and needs none)
     #[arg(long)]
     package: Option<String>,
-    /// Pin list CSV `ball,net`. Without it the package view is drawn from the pinout file alone
+    /// Pin list CSV `ball,net`. Without it (and without --constraints) the package view is drawn from the pinout file alone
     #[arg(long)]
     pins: Option<String>,
+    /// A design's constraint file instead of a pin list: the ports of the design are drawn on the balls they are placed on
+    #[arg(long)]
+    constraints: Option<String>,
+    /// Format of the constraint file when the extension does not say: lpf, xdc, ucf, qsf, cst, pcf
+    #[arg(long)]
+    constraints_format: Option<String>,
     /// List the packages of the pinout file (name, balls, whether a ball grid) and stop
     #[arg(long)]
     list_packages: bool,
@@ -70,6 +93,22 @@ fn main() -> Result<()> {
     let cli = Cli::parse();
     if let Some(Cmd::Netlist { file, reference, out }) = cli.cmd {
         let csv = netlist::netlist_to_pins(&fs::read_to_string(&file).with_context(|| file.clone())?, &reference)?;
+        match out {
+            Some(o) => fs::write(o, csv)?,
+            None => print!("{csv}"),
+        }
+        return Ok(());
+    }
+    if let Some(Cmd::Constraints { file, format, pinout: pinout_file, package, out }) = cli.cmd {
+        let pkg = pinout::read_source(&pinout::load(&pinout_file)?, package.as_deref())?;
+        let (map, warnings) = pins_from_constraints(&pkg, &file, format.as_deref())?;
+        for w in &warnings {
+            eprintln!("warning: {w}");
+        }
+        let mut csv = String::from("ball,net\n");
+        for (ball, net) in &map {
+            csv += &format!("{ball},{}\n", if net.is_empty() { "-".to_string() } else if net.contains(',') { format!("\"{net}\"") } else { net.clone() });
+        }
         match out {
             Some(o) => fs::write(o, csv)?,
             None => print!("{csv}"),
@@ -128,13 +167,23 @@ fn main() -> Result<()> {
     if let Some(w) = packages::compare(&pkg) {
         eprintln!("warning: {w}");
     }
-    let (cs, cell_warnings, view) = match &a.pins {
-        Some(pins_file) => {
+    if a.pins.is_some() && a.constraints.is_some() {
+        anyhow::bail!("--pins and --constraints are two ways to say which net is on which ball: give one");
+    }
+    let (cs, cell_warnings, view) = match (&a.pins, &a.constraints) {
+        (None, Some(file)) => {
+            let (map, mut w) = pins_from_constraints(&pkg, file, a.constraints_format.as_deref())?;
+            let (cs, cw) = cells::build_cells(&pkg, &map);
+            // A constraint file never names the supply balls: not a warning here.
+            w.extend(cw.into_iter().filter(|m| !m.contains("has no net")));
+            (cs, w, scene::View::board(&package).for_vendor(pkg.vendor))
+        }
+        (Some(pins_file), _) => {
             let p = pins::read_pins(&fs::read_to_string(pins_file).with_context(|| pins_file.clone())?, &pkg)?;
             let (cs, w) = cells::build_cells(&pkg, &p);
             (cs, w, scene::View::board(&package).for_vendor(pkg.vendor))
         }
-        None => {
+        (None, None) => {
             if !a.same.is_empty() || !a.group.is_empty() {
                 anyhow::bail!("--same and --group colour board nets; without --pins the package view is coloured by bank");
             }
@@ -161,7 +210,7 @@ fn main() -> Result<()> {
     for g in &a.group {
         ov.push(groups::parse_group_arg(g)?);
     }
-    let col = if a.pins.is_some() { groups::colourise(&cs, &ov)? } else { groups::colourise_banks(&cs) };
+    let col = if a.pins.is_some() || a.constraints.is_some() { groups::colourise(&cs, &ov)? } else { groups::colourise_banks(&cs) };
     for w in &col.warnings {
         eprintln!("warning: {w}");
     }
@@ -192,4 +241,18 @@ fn main() -> Result<()> {
 
 fn known_names() -> String {
     ballmap::known::KNOWN.iter().map(|k| k.package).collect::<Vec<_>>().join(", ")
+}
+
+/// The net per ball of a package from a design's constraint file (the format by extension or `--format`).
+fn pins_from_constraints(pkg: &pinout::Package, file: &str, format: Option<&str>) -> Result<(std::collections::BTreeMap<String, String>, Vec<String>)> {
+    let fmt = match format {
+        Some(f) => constraints::Format::from_name(f).with_context(|| format!("unknown constraint format {f:?} (lpf, xdc, ucf, qsf, cst, pcf)"))?,
+        None => constraints::Format::of_path(file).with_context(|| format!("{file}: the extension does not name a constraint format; give it with --format (lpf, xdc, ucf, qsf, cst, pcf)"))?,
+    };
+    let text = pinout::read_file(file)?;
+    let assigns = constraints::parse(&text, fmt).with_context(|| file.to_string())?;
+    if assigns.is_empty() {
+        anyhow::bail!("{file}: no pin assignments found as {} constraints", fmt.name());
+    }
+    pins::from_assignments(pkg, &assigns).with_context(|| file.to_string())
 }

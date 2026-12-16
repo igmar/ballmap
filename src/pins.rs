@@ -33,3 +33,52 @@ pub fn read_pins(text: &str, pkg: &Package) -> Result<BTreeMap<String, String>> 
     }
     Ok(out)
 }
+
+/// Whether a site name is the kind of name a ball (or leaded pin) of the package has: a letters-and-number name in
+/// a ball grid, a plain number in a pin ring. Other sites (`PLL_TL0`, a slice `R17C10D`) are not pins.
+fn looks_like_pin(site: &str, ring: bool) -> bool {
+    if ring {
+        !site.is_empty() && site.chars().all(|c| c.is_ascii_digit())
+    } else {
+        let i = site.find(|c: char| c.is_ascii_digit()).unwrap_or(0);
+        i > 0 && site[..i].chars().all(|c| c.is_ascii_uppercase()) && site[i..].chars().all(|c| c.is_ascii_digit())
+    }
+}
+
+/// The net per ball from a constraint file's assignments: every ball of the package, empty when the design does
+/// not use it. A site that has the shape of a pin but is not in the package is an error (line named); other sites
+/// (PLLs, slices) are skipped and counted in the warnings. A ball with two ports gets both names joined with ` & `.
+pub fn from_assignments(pkg: &Package, assigns: &[crate::constraints::Assign]) -> Result<(BTreeMap<String, String>, Vec<String>)> {
+    let ring = matches!(crate::cells::layout_of(pkg), Ok(crate::cells::Layout::Ring { .. }));
+    let mut out: BTreeMap<String, String> = pkg.balls.keys().map(|b| (b.clone(), String::new())).collect();
+    let mut warnings = vec![];
+    let mut skipped: Vec<&str> = vec![];
+    for a in assigns {
+        match out.get_mut(&a.site) {
+            Some(net) if net.is_empty() => *net = a.net.clone(),
+            Some(net) => {
+                if !net.split(" & ").any(|n| n == a.net) {
+                    warnings.push(format!("line {}: {} is already used by {net}; both names are shown", a.line, a.site));
+                    *net = format!("{net} & {}", a.net);
+                }
+            }
+            None if looks_like_pin(&a.site, ring) => {
+                bail!("line {}: {} is placed on {}, which is not a {} of package {}", a.line, a.net, a.site, if ring { "pin" } else { "ball" }, pkg.name)
+            }
+            None => skipped.push(&a.site),
+        }
+    }
+    if !skipped.is_empty() {
+        let mut names: Vec<&str> = skipped.clone();
+        names.sort_unstable();
+        names.dedup();
+        let n = skipped.len();
+        warnings.push(format!(
+            "{n} assignment{} to a site that is not a pin {} skipped (for example {})",
+            if n == 1 { "" } else { "s" },
+            if n == 1 { "was" } else { "were" },
+            names.iter().take(3).copied().collect::<Vec<_>>().join(", ")
+        ));
+    }
+    Ok((out, warnings))
+}

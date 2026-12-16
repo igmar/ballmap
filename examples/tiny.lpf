@@ -1,0 +1,16 @@
+# Made-up Lattice LPF for the TINY15 example package.
+BLOCK RESETPATHS;
+FREQUENCY PORT "clk" 27.000000 MHz;
+LOCATE COMP "clk" SITE "A2";
+IOBUF PORT "clk" IO_TYPE=LVCMOS33;
+LOCATE COMP "led0" SITE "A3"; LOCATE COMP "led1" SITE "B1";   // two statements on one line
+/* a block comment
+LOCATE COMP "ghost" SITE "A1";
+*/
+locate comp "data0" site "B2";
+LOCATE COMP "data1" SITE "C1";
+LOCATE COMP "data2" SITE "C2";
+LOCATE COMP "pll/inst" SITE "PLL_TL0";    # a PLL site, not a pin
+LOCATE UGROUP "grp" SITE "R17C10D";       # a slice site, not a pin
+LOCATE COMP "uart_tx"
+    SITE "D3";

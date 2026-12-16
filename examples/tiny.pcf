@@ -1,0 +1,8 @@
+# Made-up iCE40 PCF for the TINY15 example package.
+set_io clk A2
+set_io --warn-no-port led0 A3
+set_io led1 B1
+set_io data0 B2
+set_io data1 C1
+set_io data2 C2
+set_io uart_tx D3

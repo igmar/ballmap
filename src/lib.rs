@@ -2,6 +2,7 @@
 pub mod altera;
 pub mod amd;
 pub mod cells;
+pub mod constraints;
 pub mod efinix;
 pub mod font;
 pub mod known;
