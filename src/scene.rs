@@ -12,6 +12,7 @@ pub type Rgb = (u8, u8, u8);
 pub enum Item {
     Rect { x: f64, y: f64, w: f64, h: f64, fill: Rgb, stroke: Rgb, sw: f64 },
     Hatch { x: f64, y: f64, w: f64, h: f64, color: Rgb },
+    Circle { cx: f64, cy: f64, r: f64, fill: Rgb },
     Text { x: f64, y: f64, s: String, size: f64, bold: bool, color: Rgb, center: bool },
 }
 
@@ -128,12 +129,15 @@ pub fn page_for(nrows: usize, ncol: u32) -> (f64, f64, f64) {
 }
 
 /// What differs between the board view (nets from a pin list) and the package view (the vendor's file alone).
+#[derive(Clone)]
 pub struct View {
     pub vendor: Vendor,
     pub subtitle: String,
     pub notes: Vec<String>,
     /// Leave the "UNUSED I/O" legend line out when it would say 0.
     pub hide_unused: bool,
+    /// What the cells are called in the legend: `balls`, or `pins` for a pin ring.
+    pub unit: String,
 }
 
 impl View {
@@ -144,6 +148,7 @@ impl View {
             subtitle: format!("Package {package}, top view. Cell: ball, board net, package function."),
             notes: NOTES.iter().map(|s| s.to_string()).collect(),
             hide_unused: false,
+            unit: "balls".into(),
         }
     }
 
@@ -153,6 +158,17 @@ impl View {
         self
     }
 
+    /// The same view for a pin ring (a leaded package): "pin" for "ball", no NO BALL notes, a note on the numbering.
+    pub fn for_ring(&self) -> View {
+        let mut v = self.clone();
+        v.subtitle = v.subtitle.replace("ball", "pin");
+        v.unit = "pins".into();
+        v.notes.retain(|n| !n.contains("NO BALL") && !n.contains("rows and columns"));
+        v.notes = v.notes.iter().map(|n| n.replace("balls", "pins").replace("ball", "pin")).collect();
+        v.notes.insert(0, "Leaded package: pins are numbered counter-clockwise from pin 1 (the dot), seen from above.".into());
+        v
+    }
+
     /// The package view: ball, package function, I/O bank; coloured by bank.
     pub fn package(package: &str) -> View {
         View {
@@ -160,6 +176,7 @@ impl View {
             subtitle: format!("Package {package}, top view. Cell: ball, package function, I/O bank."),
             notes: PACKAGE_NOTES.iter().map(|s| s.to_string()).collect(),
             hide_unused: true,
+            unit: "balls".into(),
         }
     }
 }
@@ -177,65 +194,113 @@ pub fn build_scene(cells: &[Cell], col: &Colouring, title: &str, package: &str, 
     build_scene_with(cells, col, title, package, font, &View::board(package))
 }
 
+/// One cell of the drawing: the pin or ball, its function or net, its fill.
+fn push_cell(items: &mut Vec<Item>, x: f64, y: f64, c: &Cell, group: Option<Rgb>, font: &Font, what: &str) -> Result<()> {
+    let t = |x, y, s: &str, size, bold, color, center| Item::Text { x, y, s: s.to_string(), size, bold, color, center };
+    items.push(Item::Rect { x, y, w: CW, h: CW, fill: fill_for(c, group), stroke: LINE, sw: 0.5 });
+    items.push(t(x + 3.0, y + 9.0, &c.ball, 8.0, true, BLACK, false));
+    if c.kind == Kind::Power {
+        items.push(t(x + 3.0, y + 23.0, &c.function, 8.0, true, BLACK, false));
+        let mut ly = y + 33.0;
+        if !c.net.is_empty() && c.net != c.function {
+            let (lines, sz) = fit_net(&c.net, font, 6.6, MAX_W).map_err(|e| anyhow::anyhow!("{what} {}: {e}", c.ball))?;
+            for ln in lines {
+                items.push(t(x + 3.0, ly, &ln, sz, false, BLACK, false));
+                ly += LINE_STEP;
+            }
+        }
+    } else {
+        let mut ly = y + 19.0;
+        if !c.net.is_empty() {
+            let (lines, sz) = fit_net(&c.net, font, 6.6, MAX_W).map_err(|e| anyhow::anyhow!("{what} {}: {e}", c.ball))?;
+            for ln in lines {
+                items.push(t(x + 3.0, ly, &ln, sz, false, BLACK, false));
+                ly += LINE_STEP;
+            }
+        }
+        items.push(t(x + 3.0, y + CW - 4.0, &c.function, 6.8, false, (38, 38, 38), false));
+    }
+    Ok(())
+}
+
 pub fn build_scene_with(cells: &[Cell], col: &Colouring, title: &str, package: &str, font: &Font, view: &View) -> Result<Scene> {
+    let layout = layout_of_cells(cells);
+    let ring_view;
+    let view = if matches!(layout, Layout::Ring { .. }) {
+        ring_view = view.for_ring();
+        &ring_view
+    } else {
+        view
+    };
     let by_ball: BTreeMap<&str, (usize, &Cell)> = cells.iter().enumerate().map(|(i, c)| (c.ball.as_str(), (i, c))).collect();
     let rows = row_labels(cells);
-    let ncol = max_col(cells);
     let mut items = vec![];
     let t = |x, y, s: &str, size, bold, color, center| Item::Text { x, y, s: s.to_string(), size, bold, color, center };
     items.push(t(55.0, 48.0, title, 22.0, true, BLACK, false));
-    let _ = package;
     items.push(t(55.0, 70.0, &view.subtitle, 9.0, false, BLACK, false));
-    for ci in 1..=ncol {
-        items.push(t(X0 + (ci - 1) as f64 * PITCH + CW / 2.0, Y0 - 14.0, &ci.to_string(), 10.0, true, BLACK, true));
-    }
     let mut nob = 0;
-    for (ri, r) in rows.iter().enumerate() {
-        let y = Y0 + ri as f64 * PITCH;
-        items.push(t(X0 - 26.0, y + CW / 2.0 + 4.0, r, 10.0, true, BLACK, true));
-        for ci in 1..=ncol {
-            let x = X0 + (ci - 1) as f64 * PITCH;
-            let name = format!("{r}{ci}");
-            let Some(&(ci_, c)) = by_ball.get(name.as_str()) else {
-                nob += 1;
-                items.push(Item::Rect { x, y, w: CW, h: CW, fill: NO_BALL, stroke: LINE, sw: 0.4 });
-                items.push(Item::Hatch { x, y, w: CW, h: CW, color: (191, 191, 191) });
-                items.push(t(x + CW / 2.0, y + CW / 2.0 + 3.0, "NO BALL", 6.5, true, WHITE, true));
-                continue;
-            };
-            items.push(Item::Rect { x, y, w: CW, h: CW, fill: fill_for(c, col.group_of[ci_].map(|g| col.groups[g].color)), stroke: LINE, sw: 0.5 });
-            items.push(t(x + 3.0, y + 9.0, &c.ball, 8.0, true, BLACK, false));
-            if c.kind == Kind::Power {
-                items.push(t(x + 3.0, y + 23.0, &c.function, 8.0, true, BLACK, false));
-                let mut ly = y + 33.0;
-                if !c.net.is_empty() && c.net != c.function {
-                    let (lines, sz) = fit_net(&c.net, font, 6.6, MAX_W).map_err(|e| anyhow::anyhow!("ball {}: {e}", c.ball))?;
-                    for ln in lines {
-                        items.push(t(x + 3.0, ly, &ln, sz, false, BLACK, false));
-                        ly += LINE_STEP;
-                    }
+    // Rows and columns of the drawing: the grid's, or the ring's n + 2 by n + 2 with empty corners.
+    let (nrows, ncol) = match layout {
+        Layout::Grid => (rows.len(), max_col(cells)),
+        Layout::Ring { per_side } => (per_side + 2, (per_side + 2) as u32),
+    };
+    match layout {
+        Layout::Grid => {
+            for ci in 1..=ncol {
+                items.push(t(X0 + (ci - 1) as f64 * PITCH + CW / 2.0, Y0 - 14.0, &ci.to_string(), 10.0, true, BLACK, true));
+            }
+            for (ri, r) in rows.iter().enumerate() {
+                let y = Y0 + ri as f64 * PITCH;
+                items.push(t(X0 - 26.0, y + CW / 2.0 + 4.0, r, 10.0, true, BLACK, true));
+                for ci in 1..=ncol {
+                    let x = X0 + (ci - 1) as f64 * PITCH;
+                    let name = format!("{r}{ci}");
+                    let Some(&(ci_, c)) = by_ball.get(name.as_str()) else {
+                        nob += 1;
+                        items.push(Item::Rect { x, y, w: CW, h: CW, fill: NO_BALL, stroke: LINE, sw: 0.4 });
+                        items.push(Item::Hatch { x, y, w: CW, h: CW, color: (191, 191, 191) });
+                        items.push(t(x + CW / 2.0, y + CW / 2.0 + 3.0, "NO BALL", 6.5, true, WHITE, true));
+                        continue;
+                    };
+                    push_cell(&mut items, x, y, c, col.group_of[ci_].map(|g| col.groups[g].color), font, "ball")?;
                 }
-            } else {
-                let mut ly = y + 19.0;
-                if !c.net.is_empty() {
-                    let (lines, sz) = fit_net(&c.net, font, 6.6, MAX_W).map_err(|e| anyhow::anyhow!("ball {}: {e}", c.ball))?;
-                    for ln in lines {
-                        items.push(t(x + 3.0, ly, &ln, sz, false, BLACK, false));
-                        ly += LINE_STEP;
-                    }
-                }
-                items.push(t(x + 3.0, y + CW - 4.0, &c.function, 6.8, false, (38, 38, 38), false));
+            }
+        }
+        Layout::Ring { per_side: n } => {
+            // The body: the square the pins surround, with the pin-1 dot at its top left and a note in the middle.
+            let (bx, by, bw) = (X0 + PITCH - 3.0, Y0 + PITCH - 3.0, n as f64 * PITCH - 1.4);
+            items.push(Item::Rect { x: bx, y: by, w: bw, h: bw, fill: (244, 244, 244), stroke: LINE, sw: 1.2 });
+            items.push(Item::Circle { cx: bx + 22.0, cy: by + 22.0, r: 9.0, fill: BLACK });
+            let cx = bx + bw / 2.0;
+            let cy = by + bw / 2.0;
+            items.push(t(cx, cy - 8.0, package, 26.0, true, BLACK, true));
+            items.push(t(cx, cy + 16.0, &format!("{} pins, {} per side", 4 * n, n), 13.0, false, BLACK, true));
+            // The numbering note, in a size that fits the body (a package of 8 pins has a small body).
+            let note = "pin 1 at the dot; counted counter-clockwise, seen from above";
+            let mut size = 10.0;
+            while size > 4.0 && font.width(note, size, false) > bw - 20.0 {
+                size -= 0.5;
+            }
+            items.push(t(cx, cy + 36.0, note, size, false, (80, 80, 80), true));
+            for (i, c) in cells.iter().enumerate() {
+                let k: usize = c.ball.parse().unwrap_or(0);
+                let (cc, rr) = ring_position(k, n);
+                let (x, y) = (X0 + cc as f64 * PITCH, Y0 + rr as f64 * PITCH);
+                push_cell(&mut items, x, y, c, col.group_of[i].map(|g| col.groups[g].color), font, "pin")?;
             }
         }
     }
     // Legend: fixed kinds, then signal groups, then the notes.
-    let (pw_, ph_, lx) = page_for(rows.len(), ncol);
+    let (pw_, ph_, lx) = page_for(nrows, ncol);
     let mut ly = 130.0;
     items.push(t(lx, ly, "Legend", 14.0, true, BLACK, false));
     ly += 22.0;
     let pw = |f: &dyn Fn(&str) -> bool| cells.iter().filter(|c| c.kind == Kind::Power && f(&c.function)).count();
     let n = |k: Kind| cells.iter().filter(|c| c.kind == k).count();
-    let mut entries: Vec<(String, usize, Rgb, bool)> = vec![("NO BALL".into(), nob, NO_BALL, true)];
+    let mut entries: Vec<(String, usize, Rgb, bool)> = vec![];
+    if matches!(layout, Layout::Grid) {
+        entries.push(("NO BALL".into(), nob, NO_BALL, true));
+    }
     let core = |f: &str| f == "VCC" || f == "VCCINT";
     let io = |f: &str| f.starts_with("VCCIO") || f == "VCCO";
     let aux = |f: &str| f == "VCCAUX" || f == "MGTVCCAUX" || f == "VCCX";
@@ -264,7 +329,7 @@ pub fn build_scene_with(cells: &[Cell], col: &Colouring, title: &str, package: &
         if hatch {
             items.push(Item::Hatch { x: lx, y: ly - 9.0, w: 14.0, h: 12.0, color: (191, 191, 191) });
         }
-        items.push(t(lx + 20.0, ly, &format!("{label}: {count} balls"), 9.0, false, BLACK, false));
+        items.push(t(lx + 20.0, ly, &format!("{label}: {count} {}", view.unit), 9.0, false, BLACK, false));
         ly += 19.0;
     }
     ly += 10.0;

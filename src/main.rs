@@ -109,14 +109,20 @@ fn main() -> Result<()> {
         let vendor = pinout::detect_source(&source);
         for p in pinout::list_source(&source)? {
             let built_in = if packages::find(vendor, &p.name).is_some() { ", layout built in" } else { "" };
-            let grid = if p.grid { "ball grid" } else { "not a ball grid (not drawn)" };
+            let grid = if p.grid {
+                "ball grid".to_string()
+            } else if p.ring {
+                format!("leaded, pin ring of {} per side", p.balls / 4)
+            } else {
+                "not drawable (neither a ball grid nor pins 1 to N)".to_string()
+            };
             println!("{}: {} balls, {grid}{built_in}", p.name, p.balls);
         }
         return Ok(());
     }
     let pkg = pinout::read_source(&source, a.package.as_deref())?;
     let package = pkg.name.clone();
-    if let Some(e) = cells::grid_error(&pkg) {
+    if let Some(e) = cells::layout_error(&pkg) {
         anyhow::bail!("{e}");
     }
     if let Some(w) = packages::compare(&pkg) {
@@ -177,7 +183,10 @@ fn main() -> Result<()> {
             fs::write(format!("{base}.pdf"), pdf::svg_to_pdf(&svg_text)?)?;
         }
     }
-    eprintln!("{} balls, {} without ball", cs.len(), cells::no_ball_count(&cs));
+    match cells::layout_of_cells(&cs) {
+        cells::Layout::Grid => eprintln!("{} balls, {} without ball", cs.len(), cells::no_ball_count(&cs)),
+        cells::Layout::Ring { per_side } => eprintln!("{} pins, {per_side} per side", cs.len()),
+    }
     Ok(())
 }
 

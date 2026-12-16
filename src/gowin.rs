@@ -90,7 +90,7 @@ pub fn list_gowin_sheets(sheets: &[Sheet]) -> Result<Vec<PackageInfo>> {
             .collect();
         balls.sort();
         balls.dedup();
-        out.push(PackageInfo { grid: balls.iter().all(|b| is_grid(b)) && !balls.is_empty(), name, balls: balls.len() });
+        out.push(PackageInfo::from_balls(name, balls.iter().map(String::as_str)));
     }
     Ok(out)
 }

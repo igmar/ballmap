@@ -59,7 +59,7 @@ fn errors_name_the_problem() {
     assert!(e.contains("XX99") && e.contains("QN16") && e.contains("MG16") && e.contains("MG16X"), "{e}");
     assert!(pinout::read_source(&example(), None).unwrap_err().to_string().contains("--package"));
     let leaded = pinout::read_source(&example(), Some("QN16")).unwrap();
-    assert!(cells::grid_error(&leaded).unwrap().contains("only ball grids"));
+    assert!(matches!(cells::layout_of(&leaded), Ok(cells::Layout::Ring { .. })), "a leaded package is a pin ring");
     let pdf = concat!(env!("CARGO_MANIFEST_DIR"), "/examples/not-a-pinout.pdf");
     assert!(pinout::load(pdf).err().expect("a PDF is refused").to_string().contains("PDF is not read"));
 }
@@ -104,7 +104,7 @@ fn every_gowin_file_reads_and_a_package_name_has_one_ball_set() {
             if !info.grid {
                 continue;
             }
-            assert!(cells::grid_error(&pkg).is_none(), "{} {}", f.display(), info.name);
+            assert!(cells::layout_error(&pkg).is_none(), "{} {}", f.display(), info.name);
             let balls: BTreeSet<String> = pkg.balls.keys().cloned().collect();
             match sets.get(&info.name) {
                 Some((first, from)) => assert_eq!(&balls, first, "{}: {} differs from {from}", f.display(), info.name),

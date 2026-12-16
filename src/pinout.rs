@@ -12,7 +12,7 @@ pub struct PkgBall {
 }
 
 /// Balls of one package, keyed by ball name.
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct Package {
     pub name: String,
     pub balls: BTreeMap<String, PkgBall>,
@@ -43,11 +43,27 @@ pub struct PackageInfo {
     pub balls: usize,
     /// Every ball name is row letters followed by a column number, so it can be drawn as a ball grid.
     pub grid: bool,
+    /// The names are the pin numbers 1 to N of a square leaded package, so it can be drawn as a pin ring.
+    pub ring: bool,
 }
 
-fn is_grid_name(b: &str) -> bool {
-    let i = b.find(|c: char| c.is_ascii_digit()).unwrap_or(0);
-    i > 0 && b[..i].chars().all(|c| c.is_ascii_uppercase()) && b[i..].chars().all(|c| c.is_ascii_digit())
+impl PackageInfo {
+    /// A package from its ball (or pin) names.
+    pub fn from_balls<'a>(name: String, balls: impl IntoIterator<Item = &'a str>) -> PackageInfo {
+        let names: Vec<&str> = balls.into_iter().collect();
+        let layout = crate::cells::layout_of_names(&name, names.iter().copied());
+        PackageInfo {
+            balls: names.len(),
+            grid: matches!(layout, Ok(crate::cells::Layout::Grid)),
+            ring: matches!(layout, Ok(crate::cells::Layout::Ring { .. })),
+            name,
+        }
+    }
+
+    /// Whether the package can be drawn.
+    pub fn drawable(&self) -> bool {
+        self.grid || self.ring
+    }
 }
 
 /// The packages the file offers, in column order.
@@ -58,24 +74,17 @@ pub fn list_packages(text: &str) -> Result<Vec<PackageInfo>> {
     if header.get(0) != Some("PAD") {
         bail!("pinout: header must start with PAD, got {:?}", header.get(0));
     }
-    let mut counts = vec![0usize; header.len()];
-    let mut grid = vec![true; header.len()];
+    let mut names: Vec<Vec<String>> = vec![vec![]; header.len()];
     for rec in rdr.records() {
         let rec = rec?;
-        for (c, n) in counts.iter_mut().enumerate().skip(FIXED) {
+        for (c, v) in names.iter_mut().enumerate().skip(FIXED) {
             let b = rec.get(c).unwrap_or("-").trim();
             if !b.is_empty() && b != "-" {
-                *n += 1;
-                grid[c] &= is_grid_name(b);
+                v.push(b.to_string());
             }
         }
     }
-    Ok(header
-        .iter()
-        .enumerate()
-        .skip(FIXED)
-        .map(|(c, h)| PackageInfo { name: h.to_string(), balls: counts[c], grid: grid[c] && counts[c] > 0 })
-        .collect())
+    Ok(header.iter().enumerate().skip(FIXED).map(|(c, h)| PackageInfo::from_balls(h.to_string(), names[c].iter().map(String::as_str))).collect())
 }
 
 pub fn read_pinout(text: &str, package: &str) -> Result<Package> {
@@ -140,8 +149,7 @@ pub fn list_any(text: &str) -> Result<Vec<PackageInfo>> {
         crate::altera::list_altera(text)
     } else if crate::amd::is_amd(text) {
         let pkg = crate::amd::read_amd(text)?;
-        let grid = pkg.balls.keys().all(|b| is_grid_name(b));
-        Ok(vec![PackageInfo { name: pkg.name, balls: pkg.balls.len(), grid }])
+        Ok(vec![PackageInfo::from_balls(pkg.name.clone(), pkg.balls.keys().map(String::as_str))])
     } else {
         list_packages(text)
     }

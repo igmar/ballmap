@@ -215,11 +215,13 @@ fn assert_layout(sc: &scene::Scene) {
                 let w = f.width(s, *size, *bold);
                 if *center { (x - w / 2.0, x + w / 2.0, *y) } else { (*x, x + w, *y) }
             }
+            scene::Item::Circle { cx, cy, r, .. } => (cx - r, cx + r, cy + r),
         };
         assert!(l >= 0.0 && r <= sc.w && b <= sc.h, "{it:?} outside the {} x {} page", sc.w, sc.h);
         // A grid item starts left of the legend column; it must also end left of it (the legend's own items start at lx).
         let in_legend = match it {
             scene::Item::Rect { x, .. } | scene::Item::Hatch { x, .. } | scene::Item::Text { x, .. } => *x >= lx,
+            scene::Item::Circle { cx, .. } => *cx >= lx,
         };
         assert!(in_legend || r <= lx, "{it:?} runs under the legend (x = {lx})");
     }

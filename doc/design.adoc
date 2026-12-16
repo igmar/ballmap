@@ -29,7 +29,7 @@ pin list CSV      --> pins::read_pins     --> ball -> net   (checked against the
 |`pins.rs` |Reads `ball,net`; checks it covers the package exactly.
 |`cells.rs` |The `Cell` (ball, net, function, `Kind`) and the grid helpers: `split_ball`, `row_sequence` (JEDEC letters), `row_labels`, `max_col`, `no_ball_count`, `cells_csv`. The kind rules (`is_power`, NC, RESERVED) live here.
 |`groups.rs` |(also `colourise_banks`, the package view's colouring) Group files (`parse_same`, `parse_group_arg`), the glob (`*`, `?`), default prefix groups, the 24-colour palette, `colourise`.
-|`scene.rs` |The layout (the `View` struct holds what differs between the board view and the package view: subtitle, notes, whether to hide an empty UNUSED line): constants (cell 65, pitch 68.4, origin 70/215), text fitting (`wrap_net`, `fit_net`), page size (`page_for`), the legend and the notes. Builds one `Scene`.
+|`scene.rs` |The layout (the `View` struct holds what differs between the board view and the package view: subtitle, notes, whether to hide an empty UNUSED line): constants (cell 65, pitch 68.4, origin 70/215), text fitting (`wrap_net`, `fit_net`), page size (`page_for`), the legend and the notes. Builds one `Scene`. The ring layout (`Layout::Ring`) places the cells of a leaded package with `cells::ring_position`; `View::for_ring` turns "ball" into "pin" in the texts.
 |`svg.rs` |Writes the `Scene` as SVG text.
 |`png.rs`, `pdf.rs` |Render that SVG text with resvg and svg2pdf. Each checks that the SVG names the font it will use.
 |`font.rs` |Picks the one font family; measures text width for the layout.
@@ -49,6 +49,7 @@ pin list CSV      --> pins::read_pins     --> ball -> net   (checked against the
 
 * *One scene, three writers.* The picture is built once as a list of items; SVG is written from it, and PNG and PDF are made from the SVG text. So the three outputs cannot differ in layout. The price: PNG and PDF need the SVG's font to be present on the machine, which is why the font choice is explicit and one family serves all three.
 * *Nothing built in about devices.* Package data comes from the vendor file at run time. The only vendor knowledge in the code is the naming rule for supply, NC and reserved balls (`cells.rs`) and the supply colours and legend text (`scene.rs`).
+* *Two layouts, one cell.* `cells::layout_of` decides from the names: row letters and column numbers are a grid; the numbers 1 to N (N a multiple of 4) are a ring. The cell drawing (`push_cell`), the colours, the groups and the legend are the same for both; only the placement differs. A new layout (for example a rectangular ring) is a new `Layout` variant, its placement in `build_scene_with` and a rule in `layout_of_names`.
 * *Every grid row is drawn* from the first to the last row that has a ball, including empty ones; empty positions are `NO BALL`. The page follows the grid (`page_for`) instead of being fixed.
 * *Text is measured, not guessed.* Net names are wrapped at underscores with real font metrics; the size shrinks only when one piece is too wide. A name that cannot fit is an error, never a clipped label.
 * *Colours are stable.* Groups take palette colours in reading order of the grid, so the same board gives the same colours on every run.
@@ -56,14 +57,15 @@ pin list CSV      --> pins::read_pins     --> ball -> net   (checked against the
 
 == Tests
 
-`cargo test` runs 78 tests.
+`cargo test` runs 83 tests.
 
 * `src/*` unit tests (4): the glob, the prefixes, the group file parser, the netlist reader.
 * `tests/example.rs` (4): the made-up example in `examples/`; needs no vendor file.
 * `tests/gowin.rs` (7): the Gowin reader on a made-up workbook (`examples/tiny-gowin.xlsx`: detection, packages, grounded pads, shared balls, suffixes, kinds, errors including a PDF, legend and the wrapped two-name cell) and one test over every real Gowin `.xlsx` under `BALLMAP_GOWIN_DIR` (default `$HOME/projects/msxdoc/fpga/gowin`).
 * `tests/altera.rs` (9): the Altera reader on a made-up Latin-1 example (detection, a shared column, functions and banks, kinds by name, errors, legend), a Cyclone IV E workbook and the MAX 10 workbook, and one test over every real Altera file (`.txt`, `.xls`, `.xlsx`) under `BALLMAP_ALTERA_DIR` (default `$HOME/projects/msxdoc/fpga/altera`) that a package name has one ball set across the files.
 * `tests/amd.rs` (8): the AMD reader on two made-up example files (both layouts), its errors, the kinds by AMD names, the legend; and one test over every real AMD file (needs them: `BALLMAP_AMD_DIR`, default `$HOME/projects/msxdoc/fpga/amd`).
-* `tests/package_view.rs` (6): the package list, the refusal of a leaded package, the package view's cells and bank groups, its SVG, and the bank counts of the Lattice CABGA554 (the last needs the Lattice file).
+* `tests/ring.rs` (5): the pin numbering of the ring, the ring scene (body, dot, "pins" in the legend, no ball words), the leaded sheets of the example workbooks, the Lattice TQFP144 (needs the Lattice -45 file), and one test that draws every leaded package of every vendor on disk.
+* `tests/package_view.rs` (6): the package list, a leaded package as a pin ring and bad numbering named, the package view's cells and bank groups, its SVG, and the bank counts of the Lattice CABGA554 (the last needs the Lattice file).
 * `tests/efinix.rs` (7): the Efinix reader on a made-up workbook (detection, a sheet per package, the legend beside the table, kinds, natural bank order, errors, legend) and one test over every real Efinix `.xlsx` under `BALLMAP_EFINIX_DIR` (default `$HOME/projects/msxdoc/fpga/efinix`).
 * `tests/known.rs` (9): the built-in layouts of all five vendors: counts and empty positions, the CABGA554 rows and channels, the CPG236 and MG160 gaps, agreement with the Lattice file for every known package, and a planted missing and extra ball that must be named. Needs the Lattice file.
 * `tests/golden.rs` (19): need the Lattice ECP5U-85 pinout. They compare the cells of the ionboard v4 map (`tests/golden/v4_pins.csv` to `v4_cells.csv`, main `9a3ca93` of the ionboard repository, 2026-11-20), plant a swapped net and check it is named, check counts and the grid, that SVG, PNG and PDF agree in size and font, that every cell's text is in the PDF and fits its cell, that a truncated net is caught, that a CABGA756 grid fits its page, and that bad inputs give errors that name the item.

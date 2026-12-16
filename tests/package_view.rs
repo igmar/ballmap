@@ -15,15 +15,28 @@ fn list_says_which_columns_are_ball_grids() {
     let get = |n: &str| l.iter().find(|p| p.name == n).unwrap().clone();
     assert_eq!((get("TINY15").balls, get("TINY15").grid), (15, true));
     assert_eq!((get("TINY16").balls, get("TINY16").grid), (16, true));
-    assert_eq!((get("TINYQFP").balls, get("TINYQFP").grid), (16, false));
+    assert_eq!((get("TINYQFP").balls, get("TINYQFP").grid, get("TINYQFP").ring), (16, false, true));
 }
 
 #[test]
-fn leaded_package_is_refused_and_named() {
+fn leaded_package_is_a_pin_ring_and_bad_numbering_is_named() {
     let pkg = pinout::read_pinout(TINY, "TINYQFP").unwrap();
-    let e = cells::grid_error(&pkg).expect("a leaded package must be refused");
-    assert!(e.contains("TINYQFP") && e.contains("only ball grids"), "{e}");
-    assert!(cells::grid_error(&pinout::read_pinout(TINY, "TINY15").unwrap()).is_none());
+    assert_eq!(cells::layout_of(&pkg), Ok(cells::Layout::Ring { per_side: 4 }));
+    assert_eq!(cells::layout_of(&pinout::read_pinout(TINY, "TINY15").unwrap()), Ok(cells::Layout::Grid));
+    // A pin missing: the numbering has a gap.
+    let mut gap = pkg.clone();
+    gap.balls.remove("7");
+    let e = cells::layout_error(&gap).expect("a gap in the numbering must be named");
+    assert!(e.contains("pin numbers are not 1 to 15") && e.contains("TINYQFP"), "{e}");
+    // Fifteen pins in sequence are not a square ring.
+    gap.balls.remove("16");
+    gap.balls.insert("7".into(), pkg.balls["7"].clone());
+    let e = cells::layout_error(&gap).expect("15 pins are not a multiple of 4");
+    assert!(e.contains("not a multiple of 4"), "{e}");
+    // Names that are neither.
+    let mut odd = pkg.clone();
+    odd.balls.insert("X-1".into(), pkg.balls["1"].clone());
+    assert!(cells::layout_error(&odd).unwrap().contains("neither"));
 }
 
 #[test]

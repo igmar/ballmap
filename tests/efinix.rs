@@ -16,9 +16,9 @@ fn the_workbook_is_detected_as_efinix() {
 #[test]
 fn a_package_is_a_sheet_named_by_device_and_package() {
     let l = pinout::list_source(&example()).unwrap();
-    // `T99F16` is package F16 of device T99; `Revision History` is not a package; the leaded sheet is not a grid.
+    // `T99F16` is package F16 of device T99; `Revision History` is not a package; the leaded sheet is a pin ring.
     let got: Vec<(&str, usize, bool)> = l.iter().map(|p| (p.name.as_str(), p.balls, p.grid)).collect();
-    assert_eq!(got, [("F16", 16, true), ("Q8", 4, false)]);
+    assert_eq!(got, [("F16", 16, true), ("Q8", 8, false)]);
 }
 
 #[test]
@@ -60,7 +60,7 @@ fn banks_sort_naturally_and_errors_name_the_problem() {
     assert!(e.contains("F99") && e.contains("F16") && e.contains("Q8"), "{e}");
     assert!(pinout::read_source(&example(), None).unwrap_err().to_string().contains("--package"));
     let leaded = pinout::read_source(&example(), Some("Q8")).unwrap();
-    assert!(cells::grid_error(&leaded).unwrap().contains("only ball grids"));
+    assert!(matches!(cells::layout_of(&leaded), Ok(cells::Layout::Ring { .. })), "a leaded package is a pin ring");
 }
 
 #[test]
@@ -102,7 +102,7 @@ fn every_efinix_file_reads_and_a_package_name_has_one_ball_set_per_family() {
             if !info.grid {
                 continue;
             }
-            assert!(cells::grid_error(&pkg).is_none(), "{} {}", f.display(), info.name);
+            assert!(cells::layout_error(&pkg).is_none(), "{} {}", f.display(), info.name);
             let balls: BTreeSet<String> = pkg.balls.keys().cloned().collect();
             match sets.get(&(family.clone(), info.name.clone())) {
                 Some((first, from)) => {

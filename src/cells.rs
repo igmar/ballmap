@@ -36,6 +36,7 @@ pub struct Cell {
 /// The cells, plus warnings for nets that cannot be drawn as given.
 pub fn build_cells(pkg: &Package, pins: &BTreeMap<String, String>) -> (Vec<Cell>, Vec<String>) {
     let mut warnings = vec![];
+    let what = if matches!(layout_of(pkg), Ok(Layout::Ring { .. })) { "pin" } else { "ball" };
     let cells = pkg
         .balls
         .iter()
@@ -52,14 +53,14 @@ pub fn build_cells(pkg: &Package, pins: &BTreeMap<String, String>) -> (Vec<Cell>
             // NC and RESERVED balls carry no net in the drawing: say so instead of dropping it silently.
             let net = if matches!(kind, Kind::Nc | Kind::Reserved) {
                 if !net.is_empty() {
-                    warnings.push(format!("ball {ball} is {} in the package but the pin list gives it net {net}; the net is not drawn", function));
+                    warnings.push(format!("{what} {ball} is {} in the package but the pin list gives it net {net}; the net is not drawn", function));
                 }
                 String::new()
             } else {
                 net
             };
             if kind == Kind::Power && net.is_empty() {
-                warnings.push(format!("supply ball {ball} ({f}) has no net in the pin list"));
+                warnings.push(format!("supply {what} {ball} ({f}) has no net in the pin list"));
             }
             Cell { ball: ball.clone(), net, function, kind }
         })
@@ -116,18 +117,77 @@ pub fn cells_csv(cells: &[Cell]) -> String {
     s
 }
 
-/// An error when the package is not a ball grid: every ball name must be row letters followed by a column
-/// number (`A2`, `AF26`). A leaded package (pins `1`, `2`, ...) is refused here.
-pub fn grid_error(pkg: &Package) -> Option<String> {
-    let bad = |b: &str| match split_ball(b) {
-        Some((r, _)) => r.is_empty() || !r.chars().all(|c| c.is_ascii_uppercase()) || !b.chars().last().is_some_and(|c| c.is_ascii_digit()),
-        None => true,
-    };
-    let first = pkg.balls.keys().find(|b| bad(b))?;
-    Some(format!(
-        "package {}: ball names are not row letters followed by a column number (first: {first:?}); only ball grids (BGA) are drawn",
-        pkg.name
+/// How a package is drawn: a grid of balls, or a ring of pins round a square body (QFP, QFN, ...).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Layout {
+    Grid,
+    /// Pins numbered 1 to 4 x `per_side`, counter-clockwise from the top of the left side.
+    Ring { per_side: usize },
+}
+
+fn is_grid_ball(b: &str) -> bool {
+    match split_ball(b) {
+        Some((r, _)) => !r.is_empty() && r.chars().all(|c| c.is_ascii_uppercase()) && b.chars().last().is_some_and(|c| c.is_ascii_digit()),
+        None => false,
+    }
+}
+
+/// The layout of a package from its ball names: `Grid` when every name is row letters followed by a column
+/// number (`A2`, `AF26`); `Ring` when the names are the pin numbers 1 to N of a leaded package with N a multiple
+/// of 4 (a square package; 144 pins are 36 on each side); an error sentence otherwise.
+pub fn layout_of_names<'a>(package: &str, names: impl IntoIterator<Item = &'a str> + Clone) -> Result<Layout, String> {
+    let names: Vec<&str> = names.into_iter().collect();
+    if names.is_empty() {
+        return Err(format!("package {package}: no balls"));
+    }
+    if names.iter().all(|b| is_grid_ball(b)) {
+        return Ok(Layout::Grid);
+    }
+    if names.iter().all(|b| !b.is_empty() && b.chars().all(|c| c.is_ascii_digit())) {
+        let mut pins: Vec<u32> = names.iter().filter_map(|b| b.parse().ok()).collect();
+        pins.sort_unstable();
+        pins.dedup();
+        let n = pins.len();
+        if pins.last().copied() != Some(n as u32) || pins.first().copied() != Some(1) {
+            let missing = (1..=*pins.last().unwrap_or(&0)).find(|k| !pins.contains(k)).unwrap_or(0);
+            return Err(format!("package {package}: the pin numbers are not 1 to {n} (pin {missing} is missing or the numbering has gaps); a pin ring is drawn only for pins 1 to N"));
+        }
+        if !n.is_multiple_of(4) || n < 8 {
+            return Err(format!("package {package}: {n} pins are not a multiple of 4 (at least 8); only square pin rings are drawn"));
+        }
+        return Ok(Layout::Ring { per_side: n / 4 });
+    }
+    let first = names.iter().find(|b| !is_grid_ball(b) && !b.chars().all(|c| c.is_ascii_digit())).unwrap_or(&names[0]);
+    Err(format!(
+        "package {package}: ball names are neither row letters followed by a column number (a ball grid) nor the pin numbers 1 to N of a leaded package (first: {first:?})"
     ))
+}
+
+/// The layout of a package, or `None`'s opposite: an error sentence when it cannot be drawn.
+pub fn layout_of(pkg: &Package) -> Result<Layout, String> {
+    layout_of_names(&pkg.name, pkg.balls.keys().map(String::as_str))
+}
+
+/// An error sentence when the package can be drawn neither as a ball grid nor as a pin ring.
+pub fn layout_error(pkg: &Package) -> Option<String> {
+    layout_of(pkg).err()
+}
+
+/// The layout of cells already built (their balls are valid names).
+pub fn layout_of_cells(cells: &[Cell]) -> Layout {
+    layout_of_names("", cells.iter().map(|c| c.ball.as_str())).unwrap_or(Layout::Grid)
+}
+
+/// Position of pin `k` (1-based) in the square ring of `n` pins per side: (column, row) in a grid of n + 2 by
+/// n + 2 cells whose corners are empty. Pins go down the left side, along the bottom, up the right side and
+/// back along the top (counter-clockwise seen from above), pin 1 at the top of the left side.
+pub fn ring_position(k: usize, n: usize) -> (usize, usize) {
+    match (k - 1) / n {
+        0 => (0, k),
+        1 => (k - n, n + 1),
+        2 => (n + 1, n - (k - 2 * n - 1)),
+        _ => (n - (k - 3 * n - 1), 0),
+    }
 }
 
 /// The cells of the package view: no pin list. A signal ball shows its package function in the net's place

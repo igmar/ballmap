@@ -55,11 +55,6 @@ pub fn is_efinix_sheets(sheets: &[Sheet]) -> bool {
     !package_sheets(sheets).is_empty()
 }
 
-fn is_grid(b: &str) -> bool {
-    let i = b.find(|c: char| c.is_ascii_digit()).unwrap_or(0);
-    i > 0 && b[..i].chars().all(|c| c.is_ascii_uppercase()) && b[i..].chars().all(|c| c.is_ascii_digit())
-}
-
 /// (pin name, ball) of the rows that have both.
 fn pins(s: &Sheet, hi: usize, bc: usize) -> impl Iterator<Item = (&Vec<String>, &str)> {
     s.rows[hi + 1..].iter().filter_map(move |r| {
@@ -75,7 +70,7 @@ pub fn list_efinix_sheets(sheets: &[Sheet]) -> Result<Vec<PackageInfo>> {
         let hi = header_of(s).unwrap_or(0);
         let bc = ball_col(&s.rows[hi]).unwrap_or(0);
         let balls: Vec<&str> = pins(s, hi, bc).map(|(_, b)| b).collect();
-        out.push(PackageInfo { name: package.to_string(), balls: balls.len(), grid: !balls.is_empty() && balls.iter().all(|b| is_grid(b)) });
+        out.push(PackageInfo::from_balls(package.to_string(), balls.iter().copied()));
     }
     if out.is_empty() {
         bail!("Efinix workbook: no package sheets found");

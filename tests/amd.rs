@@ -112,7 +112,7 @@ fn every_amd_file_reads_and_matches_the_built_in_layout() {
     for f in amd_files() {
         let text = std::fs::read_to_string(&f).unwrap();
         let pkg = pinout::read_any(&text, None).unwrap_or_else(|e| panic!("{}: {e}", f.display()));
-        assert!(cells::grid_error(&pkg).is_none(), "{}", f.display());
+        assert!(cells::layout_error(&pkg).is_none(), "{}", f.display());
         assert!(packages::find(Vendor::Amd, &pkg.name).is_some(), "{}: {} not built in", f.display(), pkg.name);
         assert_eq!(packages::compare(&pkg), None, "{}", f.display());
     }

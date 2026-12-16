@@ -62,7 +62,7 @@ fn errors_name_the_problem() {
     assert!(e.contains("F999") && e.contains("F016") && e.contains("U016") && e.contains("E016"), "{e}");
     assert!(pinout::read_any(&example(), None).unwrap_err().to_string().contains("--package"));
     let leaded = pinout::read_any(&example(), Some("E016")).unwrap();
-    assert!(cells::grid_error(&leaded).unwrap().contains("only ball grids"));
+    assert!(matches!(cells::layout_of(&leaded), Ok(cells::Layout::Ring { .. })), "a leaded package is a pin ring");
     // Two rows with the same ball: A2 copied over A3's cell in the F016 column.
     let twice = example().replacen("\tA3\t3\t", "\tA2\t3\t", 1);
     assert!(pinout::read_any(&twice, Some("F016")).unwrap_err().to_string().contains("appears twice"));
@@ -110,7 +110,7 @@ fn every_altera_file_reads_and_a_package_name_has_one_ball_set() {
                 continue;
             }
             let pkg = pinout::read_source(&src, Some(&info.name)).unwrap_or_else(|e| panic!("{} {}: {e}", f.display(), info.name));
-            assert!(cells::grid_error(&pkg).is_none(), "{} {}", f.display(), info.name);
+            assert!(cells::layout_error(&pkg).is_none(), "{} {}", f.display(), info.name);
             assert_eq!(pkg.balls.len(), info.balls, "{} {}", f.display(), info.name);
             let balls: BTreeSet<String> = pkg.balls.keys().cloned().collect();
             match sets.get(&info.name) {

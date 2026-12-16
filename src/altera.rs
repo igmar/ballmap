@@ -94,12 +94,8 @@ fn list_rows(rows: &[Vec<String>]) -> Result<Vec<PackageInfo>> {
             .filter_map(|r| r.get(col.index).map(String::as_str))
             .filter(|b| !b.is_empty())
             .collect();
-        let grid = balls.iter().all(|b| {
-            let i = b.find(|c: char| c.is_ascii_digit()).unwrap_or(0);
-            i > 0 && b[..i].chars().all(|c| c.is_ascii_uppercase()) && b[i..].chars().all(|c| c.is_ascii_digit())
-        });
         for name in &col.names {
-            out.push(PackageInfo { name: name.clone(), balls: balls.len(), grid });
+            out.push(PackageInfo::from_balls(name.clone(), balls.iter().copied()));
         }
     }
     Ok(out)
@@ -167,18 +163,12 @@ pub fn list_altera_sheets(sheets: &[Sheet]) -> Result<Vec<PackageInfo>> {
     let mut out = vec![];
     for (name, s) in package_sheets(sheets) {
         let balls: Vec<&str> = s.rows[2..].iter().filter_map(|r| r.first().map(String::as_str)).filter(|b| !b.is_empty()).collect();
-        let grid = balls.iter().all(|b| is_ball_name(b));
-        out.push(PackageInfo { name: name.to_string(), balls: balls.len(), grid });
+        out.push(PackageInfo::from_balls(name.to_string(), balls.iter().copied()));
     }
     if out.is_empty() {
         bail!("Altera workbook: no pin table and no per-package sheets found");
     }
     Ok(out)
-}
-
-fn is_ball_name(b: &str) -> bool {
-    let i = b.find(|c: char| c.is_ascii_digit()).unwrap_or(0);
-    i > 0 && b[..i].chars().all(|c| c.is_ascii_uppercase()) && b[i..].chars().all(|c| c.is_ascii_digit())
 }
 
 pub fn read_altera_sheets(sheets: &[Sheet], package: &str) -> Result<Package> {

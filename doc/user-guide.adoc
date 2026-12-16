@@ -11,7 +11,7 @@ The input formats are in xref:input-formats.adoc[input-formats.adoc]. The progra
 
 === Vendors
 
-The program reads the pinout files of Lattice (the ECP5 pinout CSVs), AMD/Xilinx (the 7-series package `.txt` files) Altera/Intel (the pin-out `.txt`, `.xls` and `.xlsx` files) and Gowin and Efinix (the pinout `.xlsx` workbooks); the vendor is detected from the file. Everything below works for all five. A PDF is refused with a message to use the vendor's spreadsheet or text file. An AMD file holds one package, so `--package` is not needed for it; a Lattice or Altera file has several and needs `--package` (`--list-packages` shows the names; an Altera column such as `F256/ U256` serves both names). The legend names the vendor's supplies: Lattice `VCC` and `VCCIO`, AMD `VCCINT` and `VCCO`, Altera `VCCINT` and `VCCIO`, Gowin `VCC`, `VCCX` (its auxiliary supply) and `VCCIO`, Efinix `VCC` and `VCCIO`. Leaded packages (TQFP and the like) are planned (see `HANDOVER.adoc`). An Efinix workbook has a sheet per package; `--package` is the package part of the sheet name (`F256` for `T20F256`).
+The program reads the pinout files of Lattice (the ECP5 pinout CSVs), AMD/Xilinx (the 7-series package `.txt` files) Altera/Intel (the pin-out `.txt`, `.xls` and `.xlsx` files) and Gowin and Efinix (the pinout `.xlsx` workbooks); the vendor is detected from the file. Everything below works for all five. A PDF is refused with a message to use the vendor's spreadsheet or text file. Ball-grid packages and leaded packages (pin rings) are drawn. An AMD file holds one package, so `--package` is not needed for it; a Lattice or Altera file has several and needs `--package` (`--list-packages` shows the names; an Altera column such as `F256/ U256` serves both names). The legend names the vendor's supplies: Lattice `VCC` and `VCCIO`, AMD `VCCINT` and `VCCO`, Altera `VCCINT` and `VCCIO`, Gowin `VCC`, `VCCX` (its auxiliary supply) and `VCCIO`, Efinix `VCC` and `VCCIO`. Leaded packages (TQFP and the like) are planned (see `HANDOVER.adoc`). An Efinix workbook has a sheet per package; `--package` is the package part of the sheet name (`F256` for `T20F256`).
 
 === List the packages of a pinout file
 
@@ -20,7 +20,7 @@ The program reads the pinout files of Lattice (the ECP5 pinout CSVs), AMD/Xilinx
 ballmap --pinout FILE --list-packages
 ----
 
-One line per package column: name, number of balls, whether it is a ball grid, and whether its layout is built in. A column that is not a ball grid (a leaded package such as `TQFP144`, or a column of something else such as `NEWMSX_PORT` in the ionboard file) is marked `not a ball grid (not drawn)`.
+One line per package column: name, number of balls, whether it is a ball grid, and whether its layout is built in. A leaded package (`TQFP144`, `QN48`: pins numbered 1 to N) is marked `leaded, pin ring of n per side`. A column that is neither (something else, such as `NEWMSX_PORT` in the ionboard file) is marked `not drawable`.
 
 === Draw the board view
 
@@ -32,7 +32,7 @@ ballmap --pinout FILE --package NAME --pins FILE [options]
 [cols="2,5"]
 |===
 |`--pinout FILE` |The vendor pinout CSV (required).
-|`--package NAME` |The package column to use, for example `CABGA554` (required unless `--list-packages`). Case-sensitive. A package that is not a ball grid is an error.
+|`--package NAME` |The package column to use, for example `CABGA554` (required unless `--list-packages`). Case-sensitive. A package that is neither a ball grid nor a leaded package of pins 1 to N is an error.
 |`--pins FILE` |The pin list CSV `ball,net`. Without it the package view is drawn (next section).
 |`--list-packages` |List the packages of the pinout file and stop.
 |`--out BASE` |Output base name. Writes `BASE.svg`, `BASE.png`, `BASE.pdf`. Without `--out` nothing is drawn, but the files are still read and checked, warnings are printed and `--cells` is written.
@@ -91,6 +91,16 @@ kicad-cli sch export netlist --format kicadxml -o board.xml board.kicad_sch
 
 *Font.* One font for all three outputs: the first installed of Helvetica, Arial, Liberation Sans, DejaVu Sans. The SVG names that family; it is the reader's own font that draws it. None installed is an error.
 
+=== Leaded packages: the pin ring
+
+A leaded package (QFP, TQFP, LQFP, QFN, ...) is a *square body with pins on its four sides*. Its names are the numbers 1 to N, so it has no rows and columns; the program draws it as a ring of cells round a body:
+
+* The pins go *counter-clockwise seen from above, starting at the top of the left side*: pins 1 to n down the left side, n+1 to 2n along the bottom from left to right, 2n+1 to 3n up the right side, 3n+1 to 4n along the top from right to left (n = N / 4; 144 pins are 36 per side). Pin 1 has a *black dot* at the body's top left corner, as the pin-1 mark on the package. Pin 4n is next to it on the top side.
+* The ring is n + 2 by n + 2 cells with *empty corners*. The body is the grey square inside, with the package name, the pin count and a note on the numbering.
+* Each cell is as in the ball grid: pin number, net or function, bank, fill by kind and group. The legend counts *pins* (not balls) and has no NO BALL line. There are no row letters or column numbers.
+* The same options work: the board view with `--pins` (`pin,net` pairs: the first column is still called `ball`), the package view, groups, `--cells`.
+* The page is as large as the ring needs: a 144-pin package is 3269 by 2831 units, a 240-pin package 4800 by 4300.
+
 === Colours
 
 [cols="2,3"]
@@ -117,7 +127,7 @@ A group file overrides this: its nets leave the prefix groups and form one group
 
 [cols="1,4"]
 |===
-|Error |Unknown package (the message lists the file's packages); a package that is not a ball grid; `--same` or `--group` without `--pins`; header not `PAD`; header not `ball,net`; a ball in the pin list that the package does not have; a ball listed twice; a ball of the package missing from the pin list; a net in two groups; a bad group line or colour; a net that does not fit a cell; no usable font; an unknown output format; a netlist with no pins for the reference.
+|Error |Unknown package (the message lists the file's packages); a package that is neither a ball grid nor a pin ring (pins not 1 to N, or N not a multiple of 4); `--same` or `--group` without `--pins`; header not `PAD`; header not `ball,net`; a ball in the pin list that the package does not have; a ball listed twice; a ball of the package missing from the pin list; a net in two groups; a bad group line or colour; a net that does not fit a cell; no usable font; an unknown output format; a netlist with no pins for the reference.
 |Warning |The pinout's ball set differs from the built-in layout of that package; a net on an NC or RESERVED ball (not drawn); a supply ball with no net; a group pattern that matches nothing; more than 24 groups.
 |===
 
@@ -139,7 +149,7 @@ A group file overrides this: its nets leave the prefix groups and form one group
 
 *What does not work.*
 
-* *Leaded packages (QFP, TQFP, QFN).* A pinout file with the column `TQFP144` is read, but its pins are numbers (`1` ... `144`), not letter and number. The program refuses it with an error that names the first pin (`only ball grids (BGA) are drawn`); `--list-packages` marks it. There is no pin-ring drawing yet; leaded packages are planned after the other vendors (see `HANDOVER.adoc`).
+* *Rectangular and irregular leaded packages.* The pin ring is square: N pins in four equal sides. A package with N not a multiple of 4, with a different pin count per side (a rectangular QFP), or with numbering that has gaps is refused with a message. A QFN's exposed pad is not drawn unless the file lists it as a numbered pin.
 * *Other vendors.* Untested. A vendor's file works only if (a) it has the seven fixed columns with `PAD` first, (b) its supply balls are named with the prefixes `GND`, `VCC`, `VTT`, `VSS`, and (c) its no-connect and reserved balls are named exactly `NC` and `RESERVED`. A supply named `VDDQ`, `GNDA` (that one matches `GND`), `MGTAVCC` or `VDD` would be drawn as a signal ball when it does not match. The legend's supply entries (VCC, VCCAUX, VCCIO) are Lattice's.
 * *Other Lattice families* (MachXO3, CrossLink, iCE40, Certus): untested; they work only if their pinout CSVs have the same layout.
 * *Ball names with more than two row letters,* or with a letter after the number (some packages use `A1A`): not supported.

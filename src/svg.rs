@@ -20,6 +20,7 @@ pub fn write_svg(sc: &Scene) -> String {
                 "<rect x=\"{x:.2}\" y=\"{y:.2}\" width=\"{w:.2}\" height=\"{h:.2}\" fill=\"{}\" stroke=\"{}\" stroke-width=\"{sw}\"/>\n",
                 col(*fill), col(*stroke)
             ),
+            Item::Circle { cx, cy, r, fill } => o += &format!("<circle cx=\"{cx:.2}\" cy=\"{cy:.2}\" r=\"{r}\" fill=\"{}\"/>\n", col(*fill)),
             Item::Hatch { x, y, w, h, color } => {
                 nh += 1;
                 let mut d = String::new();
