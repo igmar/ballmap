@@ -2,12 +2,12 @@
 """Writes src/known.rs: the ball layouts of the BGA packages, from the vendors' pinout files.
 
 Usage: python3 -I tools/gen_known.py OUT.rs [--min-devices N] [--lattice FILE.csv ...] [--amd FILE.txt ...]
-                                          [--altera FILE.txt|.xls|.xlsx ...] [--gowin FILE.xlsx ...]
+                                          [--altera FILE.txt|.xls|.xlsx ...] [--gowin FILE.xlsx ...] [--efinix FILE.xlsx ...]
 
 Lattice files are the pinout CSVs (one column per package); AMD files are the ASCII package files (one device
 and package per file, e.g. xc7a35tftg256pkg.txt); Altera files are the pin-out tables (.txt, .xls, or the MAX 10
 .xlsx with one sheet per package); Gowin files are the pinout workbooks (a `Pin List` sheet, a column per
-package). Leaded packages are skipped, and so is a package that fewer than N devices
+package); Efinix files are the pinout workbooks (a sheet per package, e.g. `T20F256`). Leaded packages are skipped, and so is a package that fewer than N devices
 (default 2) carry. A package name must give the same ball set in every file of its vendor and family; otherwise
 the script stops. Rows run from the first to the
 last row of the JEDEC lettering, empty rows included; each row is a string of `o` (ball) and `.` (no ball),
@@ -134,6 +134,28 @@ def read_gowin(path):
     return ("Gowin", "GW1N/GW2A"), out
 
 
+def read_efinix(path):
+    import openpyxl
+    wb = openpyxl.load_workbook(path, read_only=True)
+    family, out = None, {}
+    for ws in wb.worksheets:
+        m = re.fullmatch(r"(T[iz]?[0-9]+)(.+)", ws.title)
+        if not m:
+            continue
+        rows = [[norm(c) if c is not None else "" for c in r] for r in ws.iter_rows(values_only=True)]
+        hi = next((i for i, r in enumerate(rows[:6]) if r and r[0] == "Bank Number"), None)
+        if hi is None:
+            continue
+        bc = next((i for i, h in enumerate(rows[hi]) if len(h) >= 4 and h[0].isupper() and h[-1].isdigit()), None)
+        if bc is None:
+            continue
+        family = {"Ti": "Titanium", "Tz": "Topaz"}.get(m.group(1)[:2], "Trion")
+        balls = {r[bc] for r in rows[hi + 1:] if len(r) > bc and len(r) > 1 and r[1] and r[bc]}
+        if balls and all(GRID.fullmatch(b) for b in balls):
+            out[m.group(2)] = balls
+    return ("Efinix", family or "Trion"), out
+
+
 def main():
     args = sys.argv[1:]
     out_path, files, mode, min_devices = args[0], [], None, 2
@@ -141,13 +163,13 @@ def main():
     for a in it:
         if a == "--min-devices":
             min_devices = int(next(it))
-        elif a in ("--lattice", "--amd", "--altera", "--gowin"):
+        elif a in ("--lattice", "--amd", "--altera", "--gowin", "--efinix"):
             mode = a
         else:
             files.append((mode, a))
     seen = {}  # (vendor, family, package) -> (balls, first file, count)
     for mode, f in files:
-        key, pkgs = {"--lattice": read_lattice, "--amd": read_amd, "--altera": read_altera, "--gowin": read_gowin}[mode](f)
+        key, pkgs = {"--lattice": read_lattice, "--amd": read_amd, "--altera": read_altera, "--gowin": read_gowin, "--efinix": read_efinix}[mode](f)
         for name, balls in pkgs.items():
             k = key + (name,)
             if k in seen and seen[k][0] != balls:

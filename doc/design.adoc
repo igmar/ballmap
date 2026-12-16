@@ -36,6 +36,7 @@ pin list CSV      --> pins::read_pins     --> ball -> net   (checked against the
 |`vendor.rs` |The `Vendor` enum (Lattice, AMD) and `classify`: what a package function name means (supply with its category, no-connect, reserved, signal), and the vendor's legend labels.
 |`amd.rs` |Reader for AMD's ASCII package files (two layouts), detection (`is_amd`).
 |`sheets.rs` |Reads a workbook (`.xls`, `.xlsx`, `.xlsm`, `.ods`) as sheets of text rows (calamine). `pinout::load` picks text or workbook by extension; `Source` carries either.
+|`efinix.rs` |Reader for Efinix pinout workbooks: a sheet per package named by device and package, the ball column found by its header (`FBGA256`), banks `BANK1A` as `1A`.
 |`gowin.rs` |Reader for Gowin pinout workbooks (`Pin List` sheet, a column per package): `GND[n]` cells, `_R..` suffixes, two pads on one ball, the `LVDS` and `X16` columns that are not packages.
 |`altera.rs` |Reader for Altera's tab-separated pin-out files: header row, package columns (a column may serve two packages), shared-column handling, `is_altera`. The file is read as Latin-1 when it is not UTF-8 (`pinout::read_file`).
 |`known.rs` |Generated table of package layouts (rows of `o` and `.`), made by `tools/gen_known.py` from the vendor pinout files. Do not edit by hand.
@@ -55,7 +56,7 @@ pin list CSV      --> pins::read_pins     --> ball -> net   (checked against the
 
 == Tests
 
-`cargo test` runs 68 tests.
+`cargo test` runs 78 tests.
 
 * `src/*` unit tests (4): the glob, the prefixes, the group file parser, the netlist reader.
 * `tests/example.rs` (4): the made-up example in `examples/`; needs no vendor file.
@@ -63,14 +64,15 @@ pin list CSV      --> pins::read_pins     --> ball -> net   (checked against the
 * `tests/altera.rs` (9): the Altera reader on a made-up Latin-1 example (detection, a shared column, functions and banks, kinds by name, errors, legend), a Cyclone IV E workbook and the MAX 10 workbook, and one test over every real Altera file (`.txt`, `.xls`, `.xlsx`) under `BALLMAP_ALTERA_DIR` (default `$HOME/projects/msxdoc/fpga/altera`) that a package name has one ball set across the files.
 * `tests/amd.rs` (8): the AMD reader on two made-up example files (both layouts), its errors, the kinds by AMD names, the legend; and one test over every real AMD file (needs them: `BALLMAP_AMD_DIR`, default `$HOME/projects/msxdoc/fpga/amd`).
 * `tests/package_view.rs` (6): the package list, the refusal of a leaded package, the package view's cells and bank groups, its SVG, and the bank counts of the Lattice CABGA554 (the last needs the Lattice file).
-* `tests/known.rs` (7): the built-in layouts of all four vendors: counts and empty positions, the CABGA554 rows and channels, the CPG236 and MG160 gaps, agreement with the Lattice file for every known package, and a planted missing and extra ball that must be named. Needs the Lattice file.
+* `tests/efinix.rs` (7): the Efinix reader on a made-up workbook (detection, a sheet per package, the legend beside the table, kinds, natural bank order, errors, legend) and one test over every real Efinix `.xlsx` under `BALLMAP_EFINIX_DIR` (default `$HOME/projects/msxdoc/fpga/efinix`).
+* `tests/known.rs` (9): the built-in layouts of all five vendors: counts and empty positions, the CABGA554 rows and channels, the CPG236 and MG160 gaps, agreement with the Lattice file for every known package, and a planted missing and extra ball that must be named. Needs the Lattice file.
 * `tests/golden.rs` (19): need the Lattice ECP5U-85 pinout. They compare the cells of the ionboard v4 map (`tests/golden/v4_pins.csv` to `v4_cells.csv`, main `9a3ca93` of the ionboard repository, 2026-11-20), plant a swapped net and check it is named, check counts and the grid, that SVG, PNG and PDF agree in size and font, that every cell's text is in the PDF and fits its cell, that a truncated net is caught, that a CABGA756 grid fits its page, and that bad inputs give errors that name the item.
 
 The vendor file is found through `BALLMAP_PINOUT`, else `$HOME/projects/msxdoc/fpga/lattice/ecp5/ecp5u85pinout.csv`. A missing file fails the tests; it never skips them. The PDF tests call `pdfinfo`, `pdftotext` and `pdffonts` (poppler-utils). `cargo clippy --all-targets` should stay clean.
 
 == Changing it
 
-* *A new package column in the same vendor file:* nothing to do for drawing. To build its layout in, run `python3 -I tools/gen_known.py src/known.rs --lattice <ECP5 pinout CSVs> --amd <AMD package files> --altera <Altera files> --gowin <Gowin workbooks>` (`--min-devices N` leaves out packages that fewer than N device files carry; default 2; the script needs `xlrd` and `openpyxl` for Altera workbooks); the script stops if two files disagree on a package. Keep the table keyed to the family: a package name is not unique across families.
+* *A new package column in the same vendor file:* nothing to do for drawing. To build its layout in, run `python3 -I tools/gen_known.py src/known.rs --lattice <ECP5 pinout CSVs> --amd <AMD package files> --altera <Altera files> --gowin <Gowin workbooks> --efinix <Efinix workbooks>` (`--min-devices N` leaves out packages that fewer than N device files carry; default 2; the script needs `xlrd` and `openpyxl` for Altera workbooks); the script stops if two files disagree on a package. Keep the table keyed to the family: a package name is not unique across families.
 * *A new output format:* add a writer that takes the SVG text or the `Scene`, add its name to the check in `main.rs`, and add a test that its text equals the cells' text (see `pdf_has_one_page_and_all_cell_text`).
 * *A new cell kind or colour:* `Kind` and `fill_for` and the legend in `scene.rs`, `cells_csv` code, then the golden files.
 * *Another vendor:* see the end of "Supported packages" in the user guide; add a fixture with a small made-up file of that vendor's layout, as `examples/tiny-pinout.csv` does for Lattice's.

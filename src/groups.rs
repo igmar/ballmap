@@ -170,7 +170,12 @@ pub fn colourise(cells: &[Cell], overrides: &[Override]) -> Result<Colouring> {
 pub fn colourise_banks(cells: &[Cell]) -> Colouring {
     let name_of = |c: &Cell| if c.function.is_empty() { "no bank".to_string() } else { c.function.clone() };
     let mut names: Vec<String> = cells.iter().filter(|c| c.kind == Kind::Used).map(name_of).collect();
-    names.sort_by_key(|n| (n == "no bank", n.trim_start_matches("bank ").parse::<u32>().unwrap_or(u32::MAX), n.clone()));
+    names.sort_by_key(|n| {
+        // `bank 2` before `bank 10`, `bank 1A` before `bank 1B`: the number first, then the rest.
+        let b = n.trim_start_matches("bank ");
+        let digits = b.chars().take_while(|c| c.is_ascii_digit()).count();
+        (n == "no bank", b[..digits].parse::<u32>().unwrap_or(u32::MAX), b[digits..].to_string())
+    });
     names.dedup();
     let mut out = Colouring::default();
     for (i, n) in names.iter().enumerate() {

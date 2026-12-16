@@ -100,3 +100,32 @@ fn counts_of_the_known_gowin_packages() {
     // Packages seen in one device file only are not built in; the same name in two vendors is two entries.
     assert!(packages::find(Vendor::Gowin, "UG256").is_none() && packages::find(Vendor::Gowin, "MG100").is_none());
 }
+
+#[test]
+fn counts_of_the_known_efinix_packages() {
+    let want = [("F49", 49), ("F81", 81), ("F169", 169), ("F256", 256), ("F324", 324), ("F400", 400), ("F484", 484), ("F576", 576)];
+    for (name, balls) in want {
+        let k = packages::find(Vendor::Efinix, name).unwrap_or_else(|| panic!("{name} not built in"));
+        assert_eq!(packages::balls(k).len(), balls, "{name} balls");
+        assert_eq!(packages::empty_positions(k), 0, "{name}: a full matrix");
+    }
+    assert!(packages::find(Vendor::Efinix, "W80").is_none(), "seen in one device file only");
+}
+
+/// The finding of the ball-naming survey: packages with a full matrix of the same size use the same ball names in
+/// every vendor (JEDEC lettering). Checked on the built-in layouts of all five vendors.
+#[test]
+fn full_matrices_of_one_size_have_one_set_of_names_in_every_vendor() {
+    let sets = |names: &[(Vendor, &str)]| -> Vec<std::collections::BTreeSet<String>> {
+        names.iter().map(|(v, n)| packages::balls(packages::find(*v, n).unwrap_or_else(|| panic!("{n}")))).collect()
+    };
+    let all_equal = |v: Vec<std::collections::BTreeSet<String>>| v.windows(2).all(|w| w[0] == w[1]);
+    // 16 x 16 = 256 balls
+    assert!(all_equal(sets(&[(Vendor::Lattice, "CABGA256"), (Vendor::Amd, "FTG256"), (Vendor::Altera, "F256"), (Vendor::Altera, "U256"), (Vendor::Gowin, "PG256"), (Vendor::Efinix, "F256")])));
+    // 18 x 18 = 324 balls (AMD's CSG325 has 324)
+    assert!(all_equal(sets(&[(Vendor::Amd, "CSG325"), (Vendor::Gowin, "UG324"), (Vendor::Efinix, "F324")])));
+    // 22 x 22 = 484 balls
+    assert!(all_equal(sets(&[(Vendor::Amd, "FGG484"), (Vendor::Amd, "FBG484"), (Vendor::Altera, "F484"), (Vendor::Altera, "U484"), (Vendor::Gowin, "PG484"), (Vendor::Efinix, "F484")])));
+    // 13 x 13 = 169 balls
+    assert!(all_equal(sets(&[(Vendor::Gowin, "UG169"), (Vendor::Efinix, "F169")])));
+}

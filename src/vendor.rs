@@ -7,6 +7,7 @@ pub enum Vendor {
     Amd,
     Altera,
     Gowin,
+    Efinix,
 }
 
 /// The class of a ball, from the vendor's name for its function.
@@ -26,13 +27,14 @@ impl Vendor {
             Vendor::Amd => "AMD",
             Vendor::Altera => "Altera",
             Vendor::Gowin => "Gowin",
+            Vendor::Efinix => "Efinix",
         }
     }
 
     /// Legend label of the core supply.
     pub fn core_label(self) -> &'static str {
         match self {
-            Vendor::Lattice | Vendor::Gowin => "VCC",
+            Vendor::Lattice | Vendor::Gowin | Vendor::Efinix => "VCC",
             Vendor::Amd | Vendor::Altera => "VCCINT",
         }
     }
@@ -50,7 +52,7 @@ impl Vendor {
         match self {
             Vendor::Lattice => "VCCIO",
             Vendor::Amd => "VCCO",
-            Vendor::Altera | Vendor::Gowin => "VCCIO",
+            Vendor::Altera | Vendor::Gowin | Vendor::Efinix => "VCCIO",
         }
     }
 
@@ -60,6 +62,7 @@ impl Vendor {
             Vendor::Amd => classify_amd(function),
             Vendor::Altera => classify_altera(function),
             Vendor::Gowin => classify_gowin(function),
+            Vendor::Efinix => classify_efinix(function),
         }
     }
 }
@@ -95,6 +98,22 @@ fn classify_amd(f: &str) -> Class {
         Class::Power("MGTAVTT".into())
     } else if f.starts_with("RSVD") {
         Class::Reserved
+    } else {
+        Class::Signal
+    }
+}
+
+/// Efinix: `GND*` ground (`GNDA_MIPI` too); `VCC` core, `VCCAUX` auxiliary, `VCCIO1A` and `VCCIO_DDR` I/O supplies
+/// (one colour), `VCCA_*` other supplies; `NC` no-connect; everything else a signal (`GPIOL_00_SS_N`, `CDONE`,
+/// `REF_RES`, `MIPI0_RXDN0`).
+fn classify_efinix(f: &str) -> Class {
+    if f == "NC" {
+        Class::Nc
+    } else if f.starts_with("GND") {
+        Class::Power("GND".into())
+    } else if f.starts_with("VCC") {
+        // VCC, VCCAUX, VCCIO1A, VCCIO_DDR, VCCA_BR: the name is the category.
+        Class::Power(f.to_string())
     } else {
         Class::Signal
     }
@@ -174,6 +193,21 @@ mod tests {
         assert_eq!(c("NC"), Class::Nc);
         assert_eq!(c("IOB10A/GCLKT_5"), Class::Signal);
         assert_eq!(c("IOT5A/MODE0"), Class::Signal);
+    }
+
+    #[test]
+    fn efinix_rules() {
+        let c = |f| Vendor::Efinix.classify(f);
+        assert_eq!(c("GND"), Class::Power("GND".into()));
+        assert_eq!(c("GNDA_MIPI"), Class::Power("GND".into()));
+        assert_eq!(c("VCC"), Class::Power("VCC".into()));
+        assert_eq!(c("VCCIO1A"), Class::Power("VCCIO1A".into()));
+        assert_eq!(c("VCCIO_DDR"), Class::Power("VCCIO_DDR".into()));
+        assert_eq!(c("VCCA_BR"), Class::Power("VCCA_BR".into()));
+        assert_eq!(c("NC"), Class::Nc);
+        assert_eq!(c("GPIOL_00_SS_N"), Class::Signal);
+        assert_eq!(c("REF_RES"), Class::Signal);
+        assert_eq!(c("CDONE"), Class::Signal);
     }
 
     #[test]

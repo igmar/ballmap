@@ -193,3 +193,42 @@ Findings:
 * GW2AR-18's workbook lists only leaded packages (QN88, EQ144, EQ176 and variants).
 
 Limits: two or three devices per built-in package; GW1NZ, GW1NSR, GW5A and GW3A were not seen; the PDFs were not read.
+
+== Validation, part 7 (2026-12-16): Efinix Trion, and the answer across vendors
+
+Efinix's pinout workbooks are public (`https://www.efinixinc.com/docs/<device>_pinout-v<n>.xlsx`, found through `docsdl.php?s=ef&pn=<DEVICE>-PINOUT` on `www.efinixinc.com/support/docs.php`). With the user's yes the Trion T4, T8, T13, T20, T35, T55, T85 and T120 workbooks (1.7 MB) were fetched into `/home/igmar/projects/msxdoc/fpga/efinix/trion/`. They are Efinix's data and are not committed here. Titanium (Ti35 to Ti375) and Topaz (Tz50 to Tz325) workbooks exist on the same page and were not fetched.
+
+Layout: a sheet per package, named by device and package (`T20F256`); header row `Bank Number | Pin Names | Configuration Functions | ... | FBGA256`; no NC rows in the files seen; banks are `BANK1A`..., written `1A` by the tool (`doc/input-formats.adoc` 1e).
+
+Result: JEDEC lettering again; *one ball set per package name* across devices:
+
+[cols="1,1,3"]
+|===
+|Package |Balls |Devices
+|F49, F81 |49, 81 |T4, T8
+|F169 |169 |T13, T20
+|F256 |256 |T13, T20, T35
+|F324 |324 |T20, T35, T55, T85, T120
+|F400 |400 |T20, T35
+|F484 |484 |T55, T85, T120
+|F576 |576 |T55, T85, T120
+|W80 |80 |T20 only (not built in)
+|===
+
+All of them are full matrices (7 x 7 to 24 x 24). Built in for the eight packages that two or more device files carry.
+
+=== The cross-vendor answer
+
+The question of 2026-12-16 was whether vendors name the balls the same way when the package is the same. With the built-in layouts of all five vendors the answer is:
+
+* *Yes, for full matrices of one size: the ball names are identical.* Checked on the layouts (`tests/known.rs`, `full_matrices_of_one_size_have_one_set_of_names_in_every_vendor`):
+** 16 x 16, 256 balls: Lattice CABGA256, AMD FTG256, Altera F256 and U256, Gowin PG256, Efinix F256.
+** 18 x 18, 324 balls: AMD CSG325, Gowin UG324, Efinix F324.
+** 22 x 22, 484 balls: AMD FGG484 and FBG484, Altera F484 and U484, Gowin PG484, Efinix F484.
+** 13 x 13, 169 balls: Gowin UG169, Efinix F169.
+* The test is on the *names*. It does not say that the packages are the same part: the bodies and pitches differ (for the 256-ball class: 14 mm at 0.8 mm for Lattice's CABGA256, 13 mm at 0.8 mm for Efinix's F256, 17 mm at 1.0 mm for AMD's FTG256 from distributor listings). The name follows the matrix, not the body.
+* *The depopulated packages are vendor-specific:* Lattice CABGA554 (channels, two empty rows), AMD CPG236 (perimeter array), Altera M164 (chamfered perimeter), Gowin MG160 (empty centre), UG332. The positions without a ball are a property of the package of that vendor and must be read from its file or from the built-in table; they cannot be inferred from the ball count.
+* *Same count, different names* is not seen: no two layouts of one ball count with different names were found in the data on hand.
+* What is *not* a common convention: the supply and function names (`VCCIO`, `VCCO`, `VCCX`, `VCCINT`), the file formats, and the markers for pads without a ball.
+
+Limits: five vendors, all FPGA; the data is the layouts built in (two to ten device files each). JEDEC's own standard was not read (part 2).

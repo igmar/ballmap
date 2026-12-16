@@ -120,6 +120,27 @@ NC       | N/A      | N/A  |
 * *Two pads on one ball* (seen in `CS81X`, ball `E5`): one ball; its function is both pad names joined with ` & `, its bank the first pad's. The cell wraps the two names at the space.
 * *Seen:* GW1N-1, GW1N-4, GW1N-9, GW1NR-9, GW1NS-4/4C, GW2A-18, GW2A-55 and GW2AR-18 (the last has leaded packages only). Other Gowin devices (GW1NZ, GW1NSR, GW5A, GW3A, ...) were not seen; their workbooks may differ. Pad names may carry a note marker (`EXTR[2]`), which is dropped.
 
+== 1e. The Efinix pinout workbook
+
+Efinix publishes one workbook per device (`t20_pinout-v3.5.xlsx`, `https://www.efinixinc.com/docs/`, no login). Each *package is a sheet*, named by the device and the package (`T20F256`, `T20Q144`, `T20W80`); the last sheet is `Revision History`.
+
+----
+(row 0: empty)
+(c) 2020 | | v23
+Bank Number | Pin Names | Configuration Functions | LVDS TX/RX Pairs | DDIO | Clock Region | FBGA256 | | Legend
+BANK1A      | CDONE     | CDONE                   |                  |      |              | R1      |
+BANK1A      | GPIOL_00_SS_N | SS_N                |                  |      | L0           | P3      | | Bank 1A pins
+-           | GND       |                         |                  |      |              | T13     |
+----
+
+* *Sheet name:* the device is `T`, an optional `i` (Titanium) or `z` (Topaz), and digits; the rest is the package name: `T20F256` is device `T20`, package `F256`. Sheets that do not fit (`Revision History`) are ignored.
+* *Header row:* the row whose first cell is `Bank Number` and second starts `Pin Name` (the third row). The optional columns differ by device and package (`MIPI Channels`, `DDR Interface`, `LVDS TX/RX Pairs`, `DDIO`, `Clock Region`). The *ball column* is the first header cell that starts with capitals and ends in digits: `FBGA256`, `WLCSP80`, `LQFP144`.
+* *Rows:* every row with a pin name and a ball is a pin. A colour legend sits to the right of the table in the same rows and is not read.
+* *Banks:* `BANK1A` is bank `1A`; `-` (supply pins) is none. Banks are listed in the natural order (`1A`, `1B`, `2A`, ..., `10A`).
+* *Kinds by pin name:* `GND*` (`GNDA_MIPI`) ground; `VCC` core; `VCCIO1A`, `VCCIO3A_3B_3C`, `VCCIO_DDR` I/O supplies (one colour); other `VCC*` (`VCCA_BR`, `VCCA_PLL`) other supplies; `VCCAUX` auxiliary; `NC` no-connect; everything else a signal (`GPIOL_00_SS_N`, `CDONE`, `REF_RES`, `MIPI0_RXDN0`). The configuration function (`SS_N`, `CBSEL0`) is kept but not drawn.
+* *Leaded sheets* (`LQFP144`, pin numbers) are listed as not a ball grid and refused when drawn.
+* *Seen:* Trion T4, T8, T13, T20, T35, T55, T85 and T120. Titanium (`Ti..`) and Topaz (`Tz..`) workbooks were not fetched; their sheets may differ.
+
 == 2. The pin list (`--pins`)
 
 A CSV with the header `ball,net`: which board net is on which ball.

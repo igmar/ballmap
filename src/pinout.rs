@@ -186,6 +186,7 @@ pub fn detect_source(src: &Source) -> Vendor {
     match src {
         Source::Text(t) => detect(t),
         Source::Sheets(s) if crate::gowin::is_gowin_sheets(s) => Vendor::Gowin,
+        Source::Sheets(s) if crate::efinix::is_efinix_sheets(s) => Vendor::Efinix,
         Source::Sheets(_) => Vendor::Altera,
     }
 }
@@ -194,8 +195,9 @@ pub fn list_source(src: &Source) -> Result<Vec<PackageInfo>> {
     match src {
         Source::Text(t) => list_any(t),
         Source::Sheets(s) if crate::gowin::is_gowin_sheets(s) => crate::gowin::list_gowin_sheets(s),
+        Source::Sheets(s) if crate::efinix::is_efinix_sheets(s) => crate::efinix::list_efinix_sheets(s),
         Source::Sheets(s) if crate::altera::is_altera_sheets(s) => crate::altera::list_altera_sheets(s),
-        Source::Sheets(_) => bail!("this workbook is not a known pinout layout (Gowin and Altera pinout workbooks are read)"),
+        Source::Sheets(_) => bail!("this workbook is not a known pinout layout (Gowin, Efinix and Altera pinout workbooks are read)"),
     }
 }
 
@@ -206,10 +208,14 @@ pub fn read_source(src: &Source, package: Option<&str>) -> Result<Package> {
             let p = package.context("--package is required for this file (--list-packages shows the names in it)")?;
             crate::gowin::read_gowin_sheets(s, p)
         }
+        Source::Sheets(s) if crate::efinix::is_efinix_sheets(s) => {
+            let p = package.context("--package is required for this file (--list-packages shows the names in it)")?;
+            crate::efinix::read_efinix_sheets(s, p)
+        }
         Source::Sheets(s) if crate::altera::is_altera_sheets(s) => {
             let p = package.context("--package is required for this file (--list-packages shows the names in it)")?;
             crate::altera::read_altera_sheets(s, p)
         }
-        Source::Sheets(_) => bail!("this workbook is not a known pinout layout (Gowin and Altera pinout workbooks are read)"),
+        Source::Sheets(_) => bail!("this workbook is not a known pinout layout (Gowin, Efinix and Altera pinout workbooks are read)"),
     }
 }
