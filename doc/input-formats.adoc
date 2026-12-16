@@ -54,6 +54,28 @@ A ball name is the row letters followed by the column number: `A2`, `AF26`. A pa
 * The *rows* follow JEDEC letter order, skipping I, O, Q, S, X, Z: A to H, J to N, P, R, T to W, Y, then AA, AB, ... (two letters at most). Every row from the first to the last row that has a ball is drawn, empty rows included (the CABGA554 has empty rows G and Y). A grid position without a ball is drawn as `NO BALL`.
 * A package whose rows use letters outside that order (for example a row `I`) falls back to drawing only the rows that have balls.
 
+== 1b. The AMD (Xilinx) package file
+
+AMD publishes one ASCII text file per device and package (for example `xc7a35tftg256pkg.txt`). The program detects it by its content: the first line that is not a comment or empty is the `Device/Package` line or the `Pin  Pin Name ...` header. No `--package` is needed; if given it must be the file's package.
+
+----
+Device/Package xc7a35tftg256 10/4/2013 09:35:44
+(empty line)
+Pin  Pin Name                      Memory Byte Group  Bank  VCCAUX Group  Super Logic Region  I/O Type  No-Connect
+H10  DONE_0                        NA                 0     NA            NA                  CONFIG    NA
+K12  IO_0_14                       NA                 14    NA            NA                  HR        NA
+(more ball lines)
+(empty line)
+Total Number of Pins, 256
+----
+
+* *Comment lines* start with `#`. Newer files begin with a licence text in comment lines and have no `Device/Package` line; the device and package are then in the comment `#  Device   : xc7a12tcsg325`.
+* *Device and package:* the name `xc7a35tftg256` is split into the device `xc7a35t` and the package `FTG256`: the package is the last three letters and three or four digits (the 7-series naming). Other names are an error.
+* *Ball lines:* whitespace-separated; the first four columns are used: pin (the ball name), pin name (the package function), memory byte group (ignored), bank (`NA` means none). The last column, `No-Connect`, may be a list with spaces (`7A50T, 7A35T`) and is ignored.
+* *Total:* a line `Total Number of Pins, N` (some files `Total Number of Pins Generated, N`); the number must equal the number of ball lines.
+* *Errors:* no header, a line with fewer than seven columns, a ball twice, a total that does not match.
+* *Supply, no-connect and reserved balls* are recognised by the function name: `GND*` and `RSVDGND` are ground; `VCCO_*` the I/O supplies (one colour); `VCCINT` the core supply; `VCC*`, `MGTAVCC*`, `MGTAVTT*` (but not `MGTAVTTRCAL*`, a signal), `MGTVCCAUX*` other supplies; `NC` no-connect; other `RSVD*` reserved. Everything else is a signal ball.
+
 == 2. The pin list (`--pins`)
 
 A CSV with the header `ball,net`: which board net is on which ball.

@@ -1,4 +1,5 @@
 //! ballmap: draw an FPGA ball map from a vendor pinout and a pin list.
+pub mod amd;
 pub mod cells;
 pub mod font;
 pub mod known;
@@ -11,3 +12,4 @@ pub mod pinout;
 pub mod pins;
 pub mod scene;
 pub mod svg;
+pub mod vendor;

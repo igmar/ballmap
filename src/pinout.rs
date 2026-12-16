@@ -1,5 +1,6 @@
 //! Reader for the Lattice pinout CSV (PAD, function, bank, dual function, ..., one ball column per package).
 use anyhow::{bail, Context, Result};
+use crate::vendor::Vendor;
 use std::collections::BTreeMap;
 
 /// One ball of the chosen package with its package function.
@@ -15,6 +16,9 @@ pub struct PkgBall {
 pub struct Package {
     pub name: String,
     pub balls: BTreeMap<String, PkgBall>,
+    pub vendor: Vendor,
+    /// The device, when the file is for one device and package (AMD); `None` for a multi-package file.
+    pub device: Option<String>,
 }
 
 /// Fixed leading columns before the per-package ball columns.
@@ -107,5 +111,33 @@ pub fn read_pinout(text: &str, package: &str) -> Result<Package> {
             bail!("pinout: ball {ball} appears twice in package {package} (data row {})", n + 1);
         }
     }
-    Ok(Package { name: package.to_string(), balls })
+    Ok(Package { name: package.to_string(), balls, vendor: Vendor::Lattice, device: None })
+}
+
+/// Read a pinout file of any supported vendor. A Lattice file has many packages and needs `package`; an AMD
+/// file is for one package, which `package` may name (it must then be that one).
+pub fn read_any(text: &str, package: Option<&str>) -> Result<Package> {
+    if crate::amd::is_amd(text) {
+        let pkg = crate::amd::read_amd(text)?;
+        if let Some(p) = package {
+            if p != pkg.name {
+                bail!("this AMD file is for package {} ({}), not {p:?}", pkg.name, pkg.device.as_deref().unwrap_or("?"));
+            }
+        }
+        Ok(pkg)
+    } else {
+        let p = package.context("--package is required for this file (--list-packages shows the names in it)")?;
+        read_pinout(text, p)
+    }
+}
+
+/// The packages of a pinout file of any supported vendor.
+pub fn list_any(text: &str) -> Result<Vec<PackageInfo>> {
+    if crate::amd::is_amd(text) {
+        let pkg = crate::amd::read_amd(text)?;
+        let grid = pkg.balls.keys().all(|b| is_grid_name(b));
+        Ok(vec![PackageInfo { name: pkg.name, balls: pkg.balls.len(), grid }])
+    } else {
+        list_packages(text)
+    }
 }

@@ -2,6 +2,7 @@
 use crate::cells::*;
 use crate::font::Font;
 use crate::groups::Colouring;
+use crate::vendor::Vendor;
 use anyhow::{bail, Result};
 use std::collections::BTreeMap;
 
@@ -29,7 +30,7 @@ const BLACK: Rgb = (0, 0, 0);
 const WHITE: Rgb = (255, 255, 255);
 
 const NOTES: [&str; 9] = [
-    "Power and ground balls show their type; VSS is shown as GND; the VCCIO banks share one colour.",
+    "Power and ground balls show their type; VSS is shown as GND; the I/O supply balls of all banks share one colour.",
     "Signal balls are coloured by group: nets with the same name prefix, or the groups given with --same.",
     "A signal ball strapped to a supply (e.g. CFG_1 on GND) is coloured by its function prefix.",
     "UNUSED I/O = valid FPGA I/O with no net.",
@@ -50,8 +51,9 @@ fn fill_for(c: &Cell, group: Option<Rgb>) -> Rgb {
         Kind::Power => match c.function.as_str() {
             "GND" => (140, 140, 140),
             f if f.starts_with("VCCIO") => (242, 158, 51),
-            "VCCAUX" => (166, 89, 204),
-            "VCC" => (219, 64, 64),
+            f if f == "VCCAUX" || f == "MGTVCCAUX" => (166, 89, 204),
+            "VCC" | "VCCINT" => (219, 64, 64),
+            "VCCO" => (242, 158, 51),
             _ => (204, 128, 128),
         },
         Kind::Nc => WHITE,
@@ -106,6 +108,7 @@ pub fn page_for(nrows: usize, ncol: u32) -> (f64, f64, f64) {
 
 /// What differs between the board view (nets from a pin list) and the package view (the vendor's file alone).
 pub struct View {
+    pub vendor: Vendor,
     pub subtitle: String,
     pub notes: Vec<String>,
     /// Leave the "UNUSED I/O" legend line out when it would say 0.
@@ -116,15 +119,23 @@ impl View {
     /// The board view: ball, board net, package function.
     pub fn board(package: &str) -> View {
         View {
+            vendor: Vendor::Lattice,
             subtitle: format!("Package {package}, top view. Cell: ball, board net, package function."),
             notes: NOTES.iter().map(|s| s.to_string()).collect(),
             hide_unused: false,
         }
     }
 
+    /// The same view for another vendor: its names for the core and I/O supplies in the legend.
+    pub fn for_vendor(mut self, vendor: Vendor) -> View {
+        self.vendor = vendor;
+        self
+    }
+
     /// The package view: ball, package function, I/O bank; coloured by bank.
     pub fn package(package: &str) -> View {
         View {
+            vendor: Vendor::Lattice,
             subtitle: format!("Package {package}, top view. Cell: ball, package function, I/O bank."),
             notes: PACKAGE_NOTES.iter().map(|s| s.to_string()).collect(),
             hide_unused: true,
@@ -134,7 +145,7 @@ impl View {
 
 const PACKAGE_NOTES: [&str; 6] = [
     "Package view: drawn from the vendor's pinout file alone; no board nets.",
-    "Power and ground balls show their type; VSS is shown as GND; the VCCIO supplies share one colour.",
+    "Power and ground balls show their type; VSS is shown as GND; the I/O supply balls of all banks share one colour.",
     "Other balls are coloured by I/O bank; balls with no bank are grouped as 'no bank'.",
     "NO BALL is dark hatched: no physical package ball.",
     "VENDOR NC = physical ball whose package function is NC; RESERVED = ball the vendor marks RESERVED.",
@@ -204,16 +215,19 @@ pub fn build_scene_with(cells: &[Cell], col: &Colouring, title: &str, package: &
     let pw = |f: &dyn Fn(&str) -> bool| cells.iter().filter(|c| c.kind == Kind::Power && f(&c.function)).count();
     let n = |k: Kind| cells.iter().filter(|c| c.kind == k).count();
     let mut entries: Vec<(String, usize, Rgb, bool)> = vec![("NO BALL".into(), nob, NO_BALL, true)];
-    let other = pw(&|f| f != "GND" && f != "VCC" && f != "VCCAUX" && !f.starts_with("VCCIO"));
+    let core = |f: &str| f == "VCC" || f == "VCCINT";
+    let io = |f: &str| f.starts_with("VCCIO") || f == "VCCO";
+    let aux = |f: &str| f == "VCCAUX" || f == "MGTVCCAUX";
+    let other = pw(&|f| f != "GND" && !core(f) && !aux(f) && !io(f));
     for (l, k, c) in [
-        ("GND", pw(&|f| f == "GND"), (140, 140, 140)),
-        ("VCC", pw(&|f| f == "VCC"), (219, 64, 64)),
-        ("VCCAUX", pw(&|f| f == "VCCAUX"), (166, 89, 204)),
-        ("VCCIO", pw(&|f| f.starts_with("VCCIO")), (242, 158, 51)),
-        ("other supply", other, (204, 128, 128)),
+        ("GND".to_string(), pw(&|f| f == "GND"), (140, 140, 140)),
+        (view.vendor.core_label().to_string(), pw(&core), (219, 64, 64)),
+        ("VCCAUX".to_string(), pw(&aux), (166, 89, 204)),
+        (view.vendor.io_label().to_string(), pw(&io), (242, 158, 51)),
+        ("other supply".to_string(), other, (204, 128, 128)),
     ] {
         if k > 0 {
-            entries.push((l.into(), k, c, false));
+            entries.push((l, k, c, false));
         }
     }
     for g in &col.groups {

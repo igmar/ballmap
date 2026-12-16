@@ -6,10 +6,11 @@ Written 2026-12-16 by brd-coordinator of the ionboard project, for whoever takes
 == Resume
 
 * *What:* a Rust command-line tool that draws an FPGA ball map (SVG, PNG, PDF) from a vendor pinout CSV and a `ball,net` pin list; a KiCad XML netlist can be turned into the pin list. Version 0.1.0.
-* *State:* complete for its purpose. 37 tests pass, clippy is clean (2026-12-16, rustc 1.99.1). It was moved on 2026-12-16 from `tools/ballmap` of the ionboard repository into this repository (copy; history of the four ionboard commits is *not* carried over, see below). *This repository has no commit yet.*
+* *State:* complete for its purpose. 48 tests pass, clippy is clean (2026-12-16, rustc 1.99.1). It was moved on 2026-12-16 from `tools/ballmap` of the ionboard repository into this repository (copy; history of the four ionboard commits is *not* carried over, see below). *This repository has no commit yet.*
 * *Used for:* the ionboard board's ECP5 CABGA554 map. The latest one: `ionboard-handover/ecp5u85_bg554_ball_map_main-8d36fa4.pdf` (ionboard main `8d36fa4`, 2026-12-14).
-* *Packages:* any BGA package in a Lattice-layout pinout CSV; tested on the ECP5 CABGA256, 381, 554, 756 and CSFBGA285. Leaded packages and other vendors are not supported (user guide, "Supported packages").
-* *Outside this repository, needed to run the full tests:* Lattice's pinout `ecp5u85pinout.csv` (`$BALLMAP_PINOUT`), not committed because it is vendor data.
+* *Vendors:* Lattice (ECP5 pinout CSV) and, since 2026-12-16, AMD/Xilinx 7 series (ASCII package files, one per device and package). The vendor is detected from the file (`src/vendor.rs`, `src/amd.rs`). Altera, Gowin, Efinix and leaded packages are next.
+* *Packages:* any BGA package in a Lattice-layout pinout CSV or an AMD 7-series package file; tested on the ECP5 CABGA256, 381, 554, 756, CSFBGA285 and AMD FTG256, CPG236, CSG325, FGG484, FBG484. Leaded packages and other vendors are not supported (user guide, "Supported packages").
+* *Outside this repository, needed to run the full tests:* Lattice's pinout `ecp5u85pinout.csv` (`$BALLMAP_PINOUT`) and the AMD package files (`$BALLMAP_AMD_DIR`, default `$HOME/projects/msxdoc/fpga/amd`, folders `artix7` and `kintex7`); not committed because they are vendor data.
 * *Built-in layouts (2026-12-16, after the move):* the ball positions of the five ECP5 BGA packages are built in (`src/known.rs`, generated); a pinout whose package differs from them gives a warning; `ballmap packages` prints them. Evidence: all ten ECP5 pinout files agree (`doc/ball-naming-survey.adoc`, part 3). Vendor naming survey: the JEDEC scheme is common to Lattice, AMD and Efinix (same survey).
 * *Open:* no license is set; the first commit is to be made; the known limits below.
 * *Where to look first:* `README.adoc`, `doc/user-guide.adoc`, `doc/input-formats.adoc`, `doc/design.adoc`.
@@ -65,7 +66,7 @@ The map the tool replaced was a hand-made `ecp5u85_bg554_ball_map_v4.pdf` (2026-
 
 [cols="1,3"]
 |===
-|Built-in layouts are ECP5 only |A package name is not unique across Lattice families; other families need their own entries and a family selector. The LAE5UM-45F has no pinout on disk. Regenerate with `tools/gen_known_ecp5.py` when Lattice revises a file.
+|Built-in layouts: ECP5 and AMD 7 series only |A package name is not unique across families (the table is keyed by vendor and package, and says the family). Other Lattice families and the AMD UltraScale families need their own entries; the AMD reader splits `<device><package>` by the 7-series rule only. The LAE5UM-45F has no pinout on disk. Regenerate with `tools/gen_known.py` when a vendor revises a file.
 |Leaded packages |Refused with an error; there is no pin-ring drawing for QFP. To be supported after the other vendors (the user, 2026-12-16): see "Then: leaded packages" below.
 |Other vendors |Supply, NC and RESERVED are recognised by Lattice's names; legend and colours name VCC, VCCAUX, VCCIO. See the end of "Supported packages".
 |Net names with `/` |`ballmap netlist` cuts a net name at the last `/` (it removes the sheet path); a net whose own name contains `/` is shortened.
@@ -80,11 +81,11 @@ The map the tool replaced was a hand-made `ecp5u85_bg554_ball_map_v4.pdf` (2026-
 
 == Next: the same functionality for other vendors (the user, 2026-12-16)
 
-AMD (Xilinx), Altera (Intel), Gowin and Efinix, each with: a reader for the vendor's own pinout file, `--list-packages`, the package view, the refusal of non-grid packages, and the built-in package layouts where the evidence allows. What each needs, as far as known (nothing of this is on disk except where stated):
+AMD (Xilinx, 7 series) is done (2026-12-16; `doc/ball-naming-survey.adoc` part 4). Remaining: Altera (Intel), Gowin and Efinix, each with: a reader for the vendor's own pinout file, `--list-packages`, the package view, the refusal of non-grid packages, and the built-in package layouts where the evidence allows. What each needs, as far as known (nothing of this is on disk except where stated):
 
 [cols="1,4"]
 |===
-|AMD (Xilinx) |`package_pins.csv` of the open-source prjxray-db lists I/O balls only (one sample on disk: xc7a35tftg256-2). Supply, ground and NC balls need AMD's package files (`<device><package>pkg.txt`, from the AMD site per device). Bank and function come from the same files.
+|AMD (Xilinx) |Done for the 7 series with AMD's own package files (`download.amd.com/.../package-pinout-files/a7packages or k7packages/<device><package>pkg.txt`, 21 files fetched). Not done: UltraScale and UltraScale+ (folders such as `zuppackages`; longer package names such as `ubva530` and `fbvb900`, which the 7-series name rule does not split), Zynq-7000 (`z7packages`), other 7-series packages.
 |Altera (Intel) |Pin-out files (XLS/XLSX) per device family on the Altera/Intel pinout page; the PDF pin lists are a second source. Not seen yet.
 |Gowin |Pinout files in the Gowin device documents (per device: UG pin lists, and the Gowin EDA package files). Not seen yet.
 |Efinix |The per-device, per-package pinout CSV from the Efinix support page (not fetched; only the packaging guide, figure of the F256 ball map, is on disk).

@@ -1,13 +1,20 @@
 //! Built-in knowledge of package ball layouts (which grid positions carry a ball). The table is in
-//! `known.rs`, generated from the vendor pinout files by `tools/gen_known_ecp5.py`.
+//! `known.rs`, generated from the vendor pinout files by `tools/gen_known.py`.
 use crate::known::{Known, KNOWN};
 use crate::pinout::Package;
+use crate::vendor::Vendor;
 use std::collections::BTreeSet;
 
-/// The known layout of a package name, if there is one. The names of the known packages are the
-/// Lattice ECP5 ones; see `doc/ball-naming-survey.adoc` for the evidence and its limits.
-pub fn find(package: &str) -> Option<&'static Known> {
-    KNOWN.iter().find(|k| k.package == package)
+/// The known layout of a package name for a vendor, if there is one. A package name is not unique across
+/// vendors or families; the table says which family each layout was read from, and
+/// `doc/ball-naming-survey.adoc` gives the evidence and its limits.
+pub fn find(vendor: Vendor, package: &str) -> Option<&'static Known> {
+    KNOWN.iter().find(|k| k.vendor == vendor && k.package == package)
+}
+
+/// Every known layout with this package name (any vendor).
+pub fn find_named(package: &str) -> Vec<&'static Known> {
+    KNOWN.iter().filter(|k| k.package == package).collect()
 }
 
 /// The ball names of a known layout.
@@ -31,7 +38,7 @@ pub fn empty_positions(k: &Known) -> usize {
 /// `None` when the package read from the pinout file has exactly the known ball set; otherwise a sentence
 /// that says how it differs.
 pub fn compare(pkg: &Package) -> Option<String> {
-    let k = find(&pkg.name)?;
+    let k = find(pkg.vendor, &pkg.name)?;
     let want = balls(k);
     let got: BTreeSet<String> = pkg.balls.keys().cloned().collect();
     if want == got {
@@ -40,9 +47,10 @@ pub fn compare(pkg: &Package) -> Option<String> {
     let extra: Vec<&String> = got.difference(&want).take(5).collect();
     let missing: Vec<&String> = want.difference(&got).take(5).collect();
     Some(format!(
-        "package {} in this file has {} balls, the known {} layout has {}; in the file only: {:?}; in the known layout only: {:?}",
+        "package {} in this file has {} balls, the known {} {} layout has {}; in the file only: {:?}; in the known layout only: {:?}",
         pkg.name,
         got.len(),
+        k.vendor.name(),
         k.family,
         want.len(),
         extra,
@@ -54,7 +62,8 @@ pub fn compare(pkg: &Package) -> Option<String> {
 pub fn grid_text(k: &Known) -> String {
     let ncol = k.rows.first().map(|(_, c)| c.len()).unwrap_or(0);
     let mut s = format!(
-        "{} {}: {} balls, {} empty positions, {} rows x {} columns\n",
+        "{} {} {}: {} balls, {} empty positions, {} rows x {} columns\n",
+        k.vendor.name(),
         k.family,
         k.package,
         balls(k).len(),

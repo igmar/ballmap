@@ -1,0 +1,20 @@
+Device/Package xcdemodmo016 1/1/2020 00:00:00                                                                       
+                                                                                                        
+Pin  Pin Name                      Memory Byte Group  Bank  VCCAUX Group  Super Logic Region  I/O Type  No-Connect
+A1   GND                           NA                 NA    NA            NA                  NA        NA
+A2   IO_L1P_T0_14                  0                  14    NA            NA                  HR        NA
+A3   IO_L1N_T0_14                  0                  14    NA            NA                  HR        NA
+A4   VCCO_14                       NA                 14    NA            NA                  NA        NA
+B1   IO_L2P_T0_14                  0                  14    NA            NA                  HR        7A50T, 7A35T
+B2   IO_L2N_T0_34                  1                  34    NA            NA                  HR        NA
+B3   VCCINT                        NA                 NA    NA            NA                  NA        NA
+B4   NC                            NA                 NA    NA            NA                  NA        NA
+C1   DONE_0                        NA                 0     NA            NA                  CONFIG    NA
+C2   MGTAVTT                       NA                 NA    NA            NA                  NA        NA
+C3   MGTAVTTRCAL_216               NA                 216   NA            NA                  GTP       NA
+C4   GNDADC_0                      NA                 0     NA            NA                  CONFIG    NA
+D1   VCCBRAM                       NA                 NA    NA            NA                  NA        NA
+D2   VCCAUX                        NA                 NA    NA            NA                  NA        NA
+D3   RSVDGND                       NA                 NA    NA            NA                  NA        NA
+
+Total Number of Pins, 15

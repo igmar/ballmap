@@ -99,7 +99,7 @@ With the four ECP5U files already on disk (-12 v2.0, -25 v2.0, -45 v3.0, -85 v1.
 |CABGA756 |3 (U-85, UM-85, UM5G-85) |one ball set (756)
 |===
 
-So the gaps of the ECP5 packages are a property of the package name, and they are built in (`src/known.rs`, made by `tools/gen_known_ecp5.py`).
+So the gaps of the ECP5 packages are a property of the package name, and they are built in (`src/known.rs`, made by `tools/gen_known.py`).
 
 *Limits of that statement.*
 
@@ -109,3 +109,28 @@ So the gaps of the ECP5 packages are a property of the package name, and they ar
 * Nothing says Lattice will not change a package later; the check against the vendor file (below) is the safeguard.
 
 *How the table is used.* When a pinout file is read and its package has a built-in layout, the program compares the file's ball set with it and prints a warning that names the differing balls; `ballmap packages [NAME]` prints the layouts. The drawing itself is still made from the file, so a file whose package really is different is drawn as the file says, with the warning.
+
+== Validation, part 4 (2026-12-16): AMD (Xilinx) 7 series
+
+Files: AMD's ASCII package files, `https://download.amd.com/adaptive-socs-and-fpgas/developer/adaptive-socs-and-fpgas/package-pinout-files/a7packages or k7packages/<device><package>pkg.txt`; 21 files, 0.85 MB, fetched with the user's yes into `/home/igmar/projects/tmp/brd-coordinator/vendor-pinouts/amd/` and copied to `/home/igmar/projects/msxdoc/fpga/amd/` (the tests' default place). The files are AMD's; they are not committed here. Two of them (xc7a12t and xc7a25t CSG325) are newer and carry a licence text in comment lines; the text is not reproduced anywhere in this repository.
+
+[cols="2,1,3"]
+|===
+|Package |Devices |Result
+|FTG256 |5 (xc7a15t, 35t, 50t, 75t, 100t) |one ball set (256), full 16 x 16
+|CPG236 |3 (xc7a15t, 35t, 50t) |one ball set (238), 19 x 19 with a block of 123 empty positions in the middle (a perimeter array)
+|CSG325 |5 (xc7a12t, 15t, 25t, 35t, 50t) |one ball set (*324*; the name says 325), full 18 x 18
+|FGG484 |5 (xc7a15t, 35t, 50t, 75t, 100t) |one ball set (484), full 22 x 22
+|FBG484 |3 (Artix xc7a200t, Kintex xc7k70t, xc7k160t) |one ball set (484); the same positions as FGG484
+|===
+
+So the AMD data repeats the Lattice finding: row letters in the JEDEC order (A to AB for 22 rows, A to W for 19), columns from 1, and one ball set per package name within a family. New facts:
+
+* A package name does not give the ball count (CSG325 has 324 balls, CPG236 has 238); the count and gaps come from the file.
+* A gap pattern can be a perimeter array (CPG236), not only channels as in the Lattice CABGA554.
+* FBG484 (an Artix-7 and two Kintex-7 devices) has the same ball set as FGG484: different package names, same grid. A built-in layout is keyed by name, so both are stored.
+* The AMD file has one device and package; the Lattice file has a column per package.
+* The `No-Connect` column is a list of devices (`7A50T, 7A35T`) for which that ball is NC when the file is for a larger device (migration); the reader ignores it.
+* Functions: AMD uses `GND`, `GNDADC_0`, `VCCINT`, `VCCAUX`, `VCCBRAM`, `VCCO_<bank>`, `VCCBATT_0`, `VCCADC_0`, `MGTAVCC`, `MGTAVTT`, `MGTVCCAUX`, `RSVDGND` for supplies, `NC` for no-connect, `MGTAVTTRCAL_<bank>` for a calibration pin (a signal, not a supply). The bank column is `NA` for supplies.
+
+Limits: 7 series only (the package name rule is three letters and three or four digits; UltraScale and UltraScale+ names are longer and are not read yet); other AMD 7-series packages (FFG, FBG676 and others) were not fetched; the layouts are built in for the five packages above only.

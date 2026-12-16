@@ -35,10 +35,10 @@ enum Cmd {
 
 #[derive(clap::Args)]
 struct Args {
-    /// Vendor package file (Lattice pinout CSV)
+    /// Vendor pinout file: a Lattice pinout CSV or an AMD package .txt (detected from the content)
     #[arg(long)]
     pinout: String,
-    /// Package column name, e.g. CABGA554 (required unless --list-packages)
+    /// Package column name, e.g. CABGA554 (Lattice files; an AMD file holds one package and needs none)
     #[arg(long)]
     package: Option<String>,
     /// Pin list CSV `ball,net`. Without it the package view is drawn from the pinout file alone
@@ -78,14 +78,20 @@ fn main() -> Result<()> {
     }
     if let Some(Cmd::Packages { name }) = cli.cmd {
         match name {
-            Some(n) => match packages::find(&n) {
-                Some(k) => print!("{}", packages::grid_text(k)),
-                None => anyhow::bail!("no built-in layout for package {n:?}; known: {}", known_names()),
-            },
+            Some(n) => {
+                let found = packages::find_named(&n);
+                if found.is_empty() {
+                    anyhow::bail!("no built-in layout for package {n:?}; known: {}", known_names());
+                }
+                for k in found {
+                    print!("{}", packages::grid_text(k));
+                }
+            }
             None => {
                 for k in ballmap::known::KNOWN {
                     println!(
-                        "{} {}: {} balls, {} empty positions, from {} device file(s)",
+                        "{} {} {}: {} balls, {} empty positions, from {} device file(s)",
+                        k.vendor.name(),
                         k.family,
                         k.package,
                         packages::balls(k).len(),
@@ -100,15 +106,16 @@ fn main() -> Result<()> {
     let a = cli.draw.context("missing arguments; see --help")?;
     let pinout_text = fs::read_to_string(&a.pinout).with_context(|| a.pinout.clone())?;
     if a.list_packages {
-        for p in pinout::list_packages(&pinout_text)? {
-            let built_in = if packages::find(&p.name).is_some() { ", layout built in" } else { "" };
+        let vendor = if ballmap::amd::is_amd(&pinout_text) { ballmap::vendor::Vendor::Amd } else { ballmap::vendor::Vendor::Lattice };
+        for p in pinout::list_any(&pinout_text)? {
+            let built_in = if packages::find(vendor, &p.name).is_some() { ", layout built in" } else { "" };
             let grid = if p.grid { "ball grid" } else { "not a ball grid (not drawn)" };
             println!("{}: {} balls, {grid}{built_in}", p.name, p.balls);
         }
         return Ok(());
     }
-    let package = a.package.clone().context("--package is required (--list-packages shows the names in the file)")?;
-    let pkg = pinout::read_pinout(&pinout_text, &package)?;
+    let pkg = pinout::read_any(&pinout_text, a.package.as_deref())?;
+    let package = pkg.name.clone();
     if let Some(e) = cells::grid_error(&pkg) {
         anyhow::bail!("{e}");
     }
@@ -119,13 +126,13 @@ fn main() -> Result<()> {
         Some(pins_file) => {
             let p = pins::read_pins(&fs::read_to_string(pins_file).with_context(|| pins_file.clone())?, &pkg)?;
             let (cs, w) = cells::build_cells(&pkg, &p);
-            (cs, w, scene::View::board(&package))
+            (cs, w, scene::View::board(&package).for_vendor(pkg.vendor))
         }
         None => {
             if !a.same.is_empty() || !a.group.is_empty() {
                 anyhow::bail!("--same and --group colour board nets; without --pins the package view is coloured by bank");
             }
-            (cells::package_cells(&pkg), vec![], scene::View::package(&package))
+            (cells::package_cells(&pkg), vec![], scene::View::package(&package).for_vendor(pkg.vendor))
         }
     };
     for w in &cell_warnings {

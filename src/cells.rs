@@ -1,5 +1,6 @@
 //! Cell data: one cell per ball, plus the grid (rows x columns).
 use crate::pinout::Package;
+use crate::vendor::Class;
 use std::collections::BTreeMap;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -32,15 +33,6 @@ pub struct Cell {
     pub kind: Kind,
 }
 
-fn is_power(f: &str) -> bool {
-    ["GND", "VCC", "VTT", "VSS"].iter().any(|p| f.starts_with(p))
-}
-
-/// Power function names are shown as the category (VCCIO0 stays, VSSx -> GND).
-fn power_category(f: &str) -> String {
-    if f.starts_with("VSS") { "GND".into() } else { f.to_string() }
-}
-
 /// The cells, plus warnings for nets that cannot be drawn as given.
 pub fn build_cells(pkg: &Package, pins: &BTreeMap<String, String>) -> (Vec<Cell>, Vec<String>) {
     let mut warnings = vec![];
@@ -50,16 +42,12 @@ pub fn build_cells(pkg: &Package, pins: &BTreeMap<String, String>) -> (Vec<Cell>
         .map(|(ball, pb)| {
             let net = pins[ball].clone();
             let f = pb.function.as_str();
-            let (kind, function) = if is_power(f) {
-                (Kind::Power, power_category(f))
-            } else if f == "NC" {
-                (Kind::Nc, f.to_string())
-            } else if f == "RESERVED" {
-                (Kind::Reserved, f.to_string())
-            } else if net.is_empty() {
-                (Kind::Unused, f.to_string())
-            } else {
-                (Kind::Used, f.to_string())
+            let (kind, function) = match pkg.vendor.classify(f) {
+                Class::Power(cat) => (Kind::Power, cat),
+                Class::Nc => (Kind::Nc, "NC".to_string()),
+                Class::Reserved => (Kind::Reserved, "RESERVED".to_string()),
+                Class::Signal if net.is_empty() => (Kind::Unused, f.to_string()),
+                Class::Signal => (Kind::Used, f.to_string()),
             };
             // NC and RESERVED balls carry no net in the drawing: say so instead of dropping it silently.
             let net = if matches!(kind, Kind::Nc | Kind::Reserved) {

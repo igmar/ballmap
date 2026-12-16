@@ -9,6 +9,10 @@ The input formats are in xref:input-formats.adoc[input-formats.adoc]. The progra
 
 == Commands
 
+=== Vendors
+
+The program reads the pinout files of Lattice (the ECP5 pinout CSVs) and AMD/Xilinx (the 7-series package `.txt` files); the vendor is detected from the file. Everything below works for both. An AMD file holds one package, so `--package` is not needed for it; the legend then names AMD's supplies (`VCCINT`, `VCCO`) instead of Lattice's (`VCC`, `VCCIO`). Altera, Gowin and Efinix are planned (see `HANDOVER.adoc`).
+
 === List the packages of a pinout file
 
 [source,sh]
@@ -59,7 +63,7 @@ ballmap packages              # list the built-in layouts
 ballmap packages CABGA554     # print one layout as a grid (o = ball, . = none)
 ----
 
-The positions that carry a ball are built in for the Lattice ECP5 BGA packages (CABGA256, CSFBGA285, CABGA381, CABGA554, CABGA756). When a pinout file is drawn and its package has a built-in layout, the file's ball set is compared with it; a difference is a warning that names balls. See xref:ball-naming-survey.adoc[ball-naming-survey.adoc] for the evidence and limits.
+The positions that carry a ball are built in for the Lattice ECP5 BGA packages (CABGA256, CSFBGA285, CABGA381, CABGA554, CABGA756) and the AMD 7-series packages FTG256, CPG236, CSG325, FGG484 and FBG484. When a pinout file is drawn and its package has a built-in layout, the file's ball set is compared with it; a difference is a warning that names balls. See xref:ball-naming-survey.adoc[ball-naming-survey.adoc] for the evidence and limits.
 
 === Netlist
 
