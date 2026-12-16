@@ -6,11 +6,11 @@ Written 2026-12-16 by brd-coordinator of the ionboard project, for whoever takes
 == Resume
 
 * *What:* a Rust command-line tool that draws an FPGA ball map (SVG, PNG, PDF) from a vendor pinout CSV and a `ball,net` pin list; a KiCad XML netlist can be turned into the pin list. Version 0.1.0.
-* *State:* complete for its purpose. 83 tests pass, clippy is clean (2026-12-16, rustc 1.99.1). It was moved on 2026-12-16 from `tools/ballmap` of the ionboard repository into this repository (copy; history of the four ionboard commits is *not* carried over, see below). *This repository has no commit yet.*
+* *State:* complete for its purpose. 62 tests pass, 27 more with the vendor files, clippy is clean (2026-12-16, rustc 1.99.1). It was moved on 2026-12-16 from `tools/ballmap` of the ionboard repository into this repository (copy; history of the four ionboard commits is *not* carried over, see below). *This repository has no commit yet.*
 * *Used for:* the ionboard board's ECP5 CABGA554 map. The latest one: `ionboard-handover/ecp5u85_bg554_ball_map_main-8d36fa4.pdf` (ionboard main `8d36fa4`, 2026-12-14).
 * *Vendors:* Lattice (ECP5 pinout CSV) and, since 2026-12-16, AMD/Xilinx 7 series (ASCII package files, one per device and package) Altera Cyclone III/IV E and MAX 10 (pin-out `.txt`, `.xls`, `.xlsx`; Intel blocks scripted downloads, the user fetched them) and Gowin GW1N and GW2A (pinout `.xlsx`; behind a Gowin login, the user fetched them) and Efinix Trion (pinout `.xlsx`, public). The vendor is detected from the file (`src/vendor.rs`, `src/amd.rs`, `src/altera.rs`). Leaded packages are drawn as pin rings (2026-12-16). Efinix is done for Trion. Gowin is done for GW1N and GW2A. Altera is done for Cyclone III/IV E and MAX 10 (the other Altera families, e.g. Cyclone V, were not seen).
 * *Packages:* any BGA package in a Lattice-layout pinout CSV, an AMD 7-series package file or an Altera pin-out file; built-in layouts: ECP5 CABGA256, 381, 554, 756, CSFBGA285; AMD FTG256, CPG236, CSG325, FGG484, FBG484; Altera Cyclone III/IV E F256, U256, F484, U484, F780, M164; Gowin MG160, UG169, MG196, PG256, UG324, PG484; Efinix Trion F49, F81, F169, F256, F324, F400, F484, F576. Leaded packages and other vendors are not supported (user guide, "Supported packages").
-* *Outside this repository, needed to run the full tests:* Lattice's pinout `ecp5u85pinout.csv` (`$BALLMAP_PINOUT`), the AMD package files (`$BALLMAP_AMD_DIR`, default `$HOME/projects/msxdoc/fpga/amd`, folders `artix7` and `kintex7`), the Gowin workbooks (`$BALLMAP_GOWIN_DIR`, default `$HOME/projects/msxdoc/fpga/gowin`), the Efinix workbooks (`$BALLMAP_EFINIX_DIR`, default `$HOME/projects/msxdoc/fpga/efinix`, folder `trion`) and the Altera files (`$BALLMAP_ALTERA_DIR`, default `$HOME/projects/msxdoc/fpga/altera`, folders `cyclone4e`, `cyclone3` and `max10`; the user's Cyclone IV E `.xls` files are in `cyclone3`, and `max10/10m02dc.xlsx` was unpacked from the user's zip); not committed because they are vendor data.
+* *Outside this repository, for the full tests:* the vendors' pinout files, in the folder `$BALLMAP_DATA` (layout, sources and versions: `doc/testing.adoc`). They are not committed (vendor data). On the ionboard machine: `BALLMAP_DATA=/home/igmar/projects/msxdoc/fpga`. A plain `cargo test` needs none of them (the tests that do are `#[ignore]`d).
 * *Built-in layouts (2026-12-16, after the move):* the ball positions of the five ECP5 BGA packages are built in (`src/known.rs`, generated); a pinout whose package differs from them gives a warning; `ballmap packages` prints them. Evidence: all ten ECP5 pinout files agree (`doc/ball-naming-survey.adoc`, part 3). Vendor naming survey: the JEDEC scheme is common to Lattice, AMD and Efinix (same survey).
 * *Open:* the known limits below; nothing else is blocking. The ionboard repository still has `tools/ballmap` (the user removes it themselves).
 * *Where to look first:* `README.adoc`, `doc/user-guide.adoc`, `doc/input-formats.adoc`, `doc/design.adoc`.
@@ -20,7 +20,8 @@ Written 2026-12-16 by brd-coordinator of the ionboard project, for whoever takes
 [source,sh]
 ----
 cargo build --release
-cargo test --release                 # needs BALLMAP_PINOUT or the default path
+cargo test --release                 # clean clone: the made-up examples only
+BALLMAP_DATA=/home/igmar/projects/msxdoc/fpga cargo test --release -- --include-ignored   # everything
 cargo clippy --release --all-targets
 # the ionboard map, from a committed board:
 kicad-cli sch export netlist --format kicadxml -o main.xml hw/ionboard/ionboard.kicad_sch
@@ -29,7 +30,7 @@ ballmap --pinout ecp5u85pinout.csv --package CABGA554 --pins pins.csv \
         --title "LFE5U-85F-8BG554C CABGA554 Ball Map (from the netlist, main 8d36fa4)" --out map
 ----
 
-On the ionboard machine the pinout file is `/home/igmar/projects/msxdoc/fpga/lattice/ecp5/ecp5u85pinout.csv`. The same folder has the ECP5U-12, -25 and -45 files (`fpga-sc-0203x-...-pinout.csv`) and `ecp5u85pinout-v2.csv` (the ionboard variant with an extra `NEWMSX_PORT` column, which the reader ignores). The build takes about a minute; heavy jobs on that machine run under `systemd-run --user --scope -p MemoryMax=4G` with a timeout.
+On the ionboard machine the vendor files are under `/home/igmar/projects/msxdoc/fpga/` (`lattice/ecp5`, `amd`, `altera`, `gowin`, `efinix`); `lattice/ecp5/ecp5u85pinout-v2.csv` is the ionboard variant with an extra `NEWMSX_PORT` column (the reader ignores it; the layout generator leaves the file out). The build takes about a minute; heavy jobs on that machine run under `systemd-run --user --scope -p MemoryMax=4G` with a timeout.
 
 == History
 

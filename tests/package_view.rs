@@ -1,12 +1,11 @@
 //! The package view (no pin list), the package list and the refusal of leaded packages.
+mod common;
 use ballmap::{cells, font, groups, pinout, scene, svg};
 
 const TINY: &str = include_str!("../examples/tiny-pinout.csv");
 
 fn lattice() -> String {
-    let path = std::env::var("BALLMAP_PINOUT")
-        .unwrap_or_else(|_| format!("{}/projects/msxdoc/fpga/lattice/ecp5/ecp5u85pinout.csv", std::env::var("HOME").unwrap_or_default()));
-    std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("Lattice pinout {path} unreadable ({e}); set BALLMAP_PINOUT"))
+    common::read("lattice/ecp5/ecp5u85pinout.csv")
 }
 
 #[test]
@@ -74,6 +73,7 @@ fn package_view_svg_has_banks_and_no_unused_line() {
 }
 
 #[test]
+#[ignore = "needs the vendors' pinout files: set BALLMAP_DATA (doc/testing.adoc)"]
 fn lattice_package_view_counts_banks_of_cabga554() {
     let pkg = pinout::read_pinout(&lattice(), "CABGA554").unwrap();
     let cs = cells::package_cells(&pkg);

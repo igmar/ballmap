@@ -3,7 +3,10 @@ name = "ballmap"
 version = "0.1.0"
 edition = "2021"
 license = "MIT"
-description = "FPGA ball-map drawing from a vendor pinout and a pin list"
+description = "Draw an FPGA package map (ball grid or pin ring) from a vendor pinout file and a pin list: SVG, PNG, PDF"
+readme = "README.adoc"
+keywords = ["fpga", "pinout", "bga", "pcb", "svg"]
+categories = ["command-line-utilities", "visualization"]
 
 [dependencies]
 anyhow = "1"

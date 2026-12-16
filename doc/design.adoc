@@ -57,24 +57,21 @@ pin list CSV      --> pins::read_pins     --> ball -> net   (checked against the
 
 == Tests
 
-`cargo test` runs 83 tests.
+`cargo test` runs 62 tests and ignores 27; `cargo test -- --include-ignored` with `BALLMAP_DATA` set runs all 89 (`doc/testing.adoc`). The tests that read the vendors' real files are `#[ignore]`d with that reason; the rest use only the made-up files in `examples/`.
 
-* `src/*` unit tests (4): the glob, the prefixes, the group file parser, the netlist reader.
-* `tests/example.rs` (4): the made-up example in `examples/`; needs no vendor file.
-* `tests/gowin.rs` (7): the Gowin reader on a made-up workbook (`examples/tiny-gowin.xlsx`: detection, packages, grounded pads, shared balls, suffixes, kinds, errors including a PDF, legend and the wrapped two-name cell) and one test over every real Gowin `.xlsx` under `BALLMAP_GOWIN_DIR` (default `$HOME/projects/msxdoc/fpga/gowin`).
-* `tests/altera.rs` (9): the Altera reader on a made-up Latin-1 example (detection, a shared column, functions and banks, kinds by name, errors, legend), a Cyclone IV E workbook and the MAX 10 workbook, and one test over every real Altera file (`.txt`, `.xls`, `.xlsx`) under `BALLMAP_ALTERA_DIR` (default `$HOME/projects/msxdoc/fpga/altera`) that a package name has one ball set across the files.
-* `tests/amd.rs` (8): the AMD reader on two made-up example files (both layouts), its errors, the kinds by AMD names, the legend; and one test over every real AMD file (needs them: `BALLMAP_AMD_DIR`, default `$HOME/projects/msxdoc/fpga/amd`).
-* `tests/ring.rs` (5): the pin numbering of the ring, the ring scene (body, dot, "pins" in the legend, no ball words), the leaded sheets of the example workbooks, the Lattice TQFP144 (needs the Lattice -45 file), and one test that draws every leaded package of every vendor on disk.
-* `tests/package_view.rs` (6): the package list, a leaded package as a pin ring and bad numbering named, the package view's cells and bank groups, its SVG, and the bank counts of the Lattice CABGA554 (the last needs the Lattice file).
-* `tests/efinix.rs` (7): the Efinix reader on a made-up workbook (detection, a sheet per package, the legend beside the table, kinds, natural bank order, errors, legend) and one test over every real Efinix `.xlsx` under `BALLMAP_EFINIX_DIR` (default `$HOME/projects/msxdoc/fpga/efinix`).
-* `tests/known.rs` (9): the built-in layouts of all five vendors: counts and empty positions, the CABGA554 rows and channels, the CPG236 and MG160 gaps, agreement with the Lattice file for every known package, and a planted missing and extra ball that must be named. Needs the Lattice file.
-* `tests/golden.rs` (19): need the Lattice ECP5U-85 pinout. They compare the cells of the ionboard v4 map (`tests/golden/v4_pins.csv` to `v4_cells.csv`, main `9a3ca93` of the ionboard repository, 2026-11-20), plant a swapped net and check it is named, check counts and the grid, that SVG, PNG and PDF agree in size and font, that every cell's text is in the PDF and fits its cell, that a truncated net is caught, that a CABGA756 grid fits its page, and that bad inputs give errors that name the item.
+* `src/*` unit tests (9): the glob, the prefixes, the group file parser, the netlist reader, the vendors' name rules.
+* `tests/example.rs` (4), `tests/outputs.rs` (6): the Lattice-layout example; the SVG, PNG and PDF writers, the same font in all three, the text fit and a planted truncated net, without poppler.
+* `tests/gowin.rs`, `altera.rs`, `amd.rs`, `efinix.rs`: each vendor's reader on a made-up file of its layout (detection, packages, banks, functions, kinds by name, errors, legend); the ignored test of each runs over the real files and checks that a package name has one ball set.
+* `tests/ring.rs` (5): the pin numbering of the ring, the ring scene, the leaded sheets of the example workbooks; ignored: the Lattice TQFP144 and every leaded package of every vendor on disk.
+* `tests/package_view.rs` (6): the package list, a leaded package as a pin ring and bad numbering named, the package view; ignored: the bank counts of the Lattice CABGA554.
+* `tests/known.rs` (9): the built-in layouts of all five vendors (counts, gaps, the cross-vendor equality of full matrices); ignored: agreement with the Lattice file.
+* `tests/golden.rs` (16, all ignored): the Lattice ECP5U-85 file and the ionboard v4 cells (`tests/golden/`): grid and page size, overrides, text fit, PDF content with poppler, planted faults.
 
-The vendor file is found through `BALLMAP_PINOUT`, else `$HOME/projects/msxdoc/fpga/lattice/ecp5/ecp5u85pinout.csv`. A missing file fails the tests; it never skips them. The PDF tests call `pdfinfo`, `pdftotext` and `pdffonts` (poppler-utils). `cargo clippy --all-targets` should stay clean.
+Shared helper: `tests/common/mod.rs` finds the data folder. An ignored test run without `BALLMAP_DATA` fails with the instruction; it never silently passes.
 
 == Changing it
 
-* *A new package column in the same vendor file:* nothing to do for drawing. To build its layout in, run `python3 -I tools/gen_known.py src/known.rs --lattice <ECP5 pinout CSVs> --amd <AMD package files> --altera <Altera files> --gowin <Gowin workbooks> --efinix <Efinix workbooks>` (`--min-devices N` leaves out packages that fewer than N device files carry; default 2; the script needs `xlrd` and `openpyxl` for Altera workbooks); the script stops if two files disagree on a package. Keep the table keyed to the family: a package name is not unique across families.
+* *A new package column in the same vendor file:* nothing to do for drawing. To build its layout in, run `BALLMAP_DATA=<folder> python3 -I tools/regen_known.py` (it calls `tools/gen_known.py` with the files of every vendor) (`--min-devices N` leaves out packages that fewer than N device files carry; default 2; the script needs `xlrd` and `openpyxl` for Altera workbooks); the script stops if two files disagree on a package. Keep the table keyed to the family: a package name is not unique across families.
 * *A new output format:* add a writer that takes the SVG text or the `Scene`, add its name to the check in `main.rs`, and add a test that its text equals the cells' text (see `pdf_has_one_page_and_all_cell_text`).
 * *A new cell kind or colour:* `Kind` and `fill_for` and the legend in `scene.rs`, `cells_csv` code, then the golden files.
 * *Another vendor:* see the end of "Supported packages" in the user guide; add a fixture with a small made-up file of that vendor's layout, as `examples/tiny-pinout.csv` does for Lattice's.

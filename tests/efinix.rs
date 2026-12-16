@@ -1,4 +1,5 @@
 //! The Efinix pinout-workbook reader. The example workbook is made up (`examples/tiny-efinix.xlsx`).
+mod common;
 use ballmap::{cells, font, groups, pinout, scene, svg, vendor::Vendor};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -74,21 +75,12 @@ fn legend_uses_efinix_supply_names() {
     assert!(s.contains("VCC: 1 balls") && s.contains("VCCIO: 2 balls") && s.contains("bank 1A: 4 balls"), "legend");
 }
 
-/// Directory with the Efinix workbooks: $BALLMAP_EFINIX_DIR, else $HOME/projects/msxdoc/fpga/efinix (one folder
-/// per family). Missing or empty is a failure, never a skip.
 fn efinix_files() -> Vec<std::path::PathBuf> {
-    let dir = std::env::var("BALLMAP_EFINIX_DIR").unwrap_or_else(|_| format!("{}/projects/msxdoc/fpga/efinix", std::env::var("HOME").unwrap_or_default()));
-    let mut v = vec![];
-    for sub in std::fs::read_dir(&dir).unwrap_or_else(|e| panic!("Efinix dir {dir} unreadable ({e}); set BALLMAP_EFINIX_DIR")).flatten() {
-        if sub.path().is_dir() {
-            v.extend(std::fs::read_dir(sub.path()).unwrap().flatten().map(|f| f.path()).filter(|p| p.extension().is_some_and(|e| e == "xlsx")));
-        }
-    }
-    assert!(!v.is_empty(), "no Efinix .xlsx files under {dir}");
-    v
+    common::files_in_subdirs("efinix", &["xlsx"])
 }
 
 #[test]
+#[ignore = "needs the vendors' pinout files: set BALLMAP_DATA (doc/testing.adoc)"]
 fn every_efinix_file_reads_and_a_package_name_has_one_ball_set_per_family() {
     let mut sets: BTreeMap<(String, String), (BTreeSet<String>, String)> = BTreeMap::new();
     let mut shared = 0;

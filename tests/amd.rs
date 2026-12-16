@@ -1,4 +1,5 @@
 //! The AMD (Xilinx) package-file reader and the vendor-aware drawing. The examples are made up.
+mod common;
 use ballmap::{cells, font, groups, packages, pinout, scene, svg, vendor::Vendor};
 
 const OLD: &str = include_str!("../examples/tiny-amd.txt");
@@ -89,25 +90,12 @@ fn legend_uses_amd_supply_names() {
     assert!(!s.contains("VCCIO"), "no Lattice names in an AMD map");
 }
 
-/// Directory with the AMD package files (the downloaded 7-series set): $BALLMAP_AMD_DIR, else
-/// $HOME/projects/msxdoc/fpga/amd. Missing or empty is a failure, never a skip.
 fn amd_files() -> Vec<std::path::PathBuf> {
-    let dir = std::env::var("BALLMAP_AMD_DIR").unwrap_or_else(|_| format!("{}/projects/msxdoc/fpga/amd", std::env::var("HOME").unwrap_or_default()));
-    let mut v = vec![];
-    for sub in std::fs::read_dir(&dir).unwrap_or_else(|e| panic!("AMD dir {dir} unreadable ({e}); set BALLMAP_AMD_DIR")).flatten() {
-        if sub.path().is_dir() {
-            for f in std::fs::read_dir(sub.path()).unwrap().flatten() {
-                if f.path().extension().is_some_and(|e| e == "txt") {
-                    v.push(f.path());
-                }
-            }
-        }
-    }
-    assert!(!v.is_empty(), "no AMD package files under {dir}");
-    v
+    common::files_in_subdirs("amd", &["txt"])
 }
 
 #[test]
+#[ignore = "needs the vendors' pinout files: set BALLMAP_DATA (doc/testing.adoc)"]
 fn every_amd_file_reads_and_matches_the_built_in_layout() {
     for f in amd_files() {
         let text = std::fs::read_to_string(&f).unwrap();

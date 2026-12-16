@@ -1,4 +1,5 @@
 //! The Altera (Intel) pin-out text reader. The example is made up (and, like the real files, ISO-8859-1).
+mod common;
 use ballmap::{cells, font, groups, pinout, scene, svg, vendor::Vendor};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -79,27 +80,12 @@ fn legend_uses_altera_supply_names() {
     assert!(s.contains("VCCINT: 1 balls") && s.contains("VCCIO: 1 balls") && s.contains("bank 1: 3 balls"), "legend");
 }
 
-/// Directory with the Altera pin-out files: $BALLMAP_ALTERA_DIR, else $HOME/projects/msxdoc/fpga/altera (one
-/// folder per family). Missing or empty is a failure, never a skip.
 fn altera_files() -> Vec<std::path::PathBuf> {
-    let dir = std::env::var("BALLMAP_ALTERA_DIR").unwrap_or_else(|_| format!("{}/projects/msxdoc/fpga/altera", std::env::var("HOME").unwrap_or_default()));
-    let mut v = vec![];
-    for sub in std::fs::read_dir(&dir).unwrap_or_else(|e| panic!("Altera dir {dir} unreadable ({e}); set BALLMAP_ALTERA_DIR")).flatten() {
-        if sub.path().is_dir() {
-            v.extend(
-                std::fs::read_dir(sub.path())
-                    .unwrap()
-                    .flatten()
-                    .map(|f| f.path())
-                    .filter(|p| p.extension().is_some_and(|e| e == "txt" || e == "xls" || e == "xlsx")),
-            );
-        }
-    }
-    assert!(!v.is_empty(), "no Altera files under {dir}");
-    v
+    common::files_in_subdirs("altera", &["txt", "xls", "xlsx"])
 }
 
 #[test]
+#[ignore = "needs the vendors' pinout files: set BALLMAP_DATA (doc/testing.adoc)"]
 fn every_altera_file_reads_and_a_package_name_has_one_ball_set() {
     let mut sets: BTreeMap<String, (BTreeSet<String>, String)> = BTreeMap::new();
     let mut shared = 0;
@@ -130,6 +116,7 @@ fn every_altera_file_reads_and_a_package_name_has_one_ball_set() {
 }
 
 #[test]
+#[ignore = "needs the vendors' pinout files: set BALLMAP_DATA (doc/testing.adoc)"]
 fn a_workbook_with_one_pin_table_is_read() {
     // The Cyclone IV E workbooks have the table on a sheet called `Pin List`, with a three-package column.
     let f = altera_files().into_iter().find(|p| p.extension().is_some_and(|e| e == "xls")).expect("an .xls file in the Altera directory");
@@ -147,6 +134,7 @@ fn a_workbook_with_one_pin_table_is_read() {
 }
 
 #[test]
+#[ignore = "needs the vendors' pinout files: set BALLMAP_DATA (doc/testing.adoc)"]
 fn a_workbook_with_a_sheet_per_package_is_read() {
     // MAX 10: one sheet per package, the ball in the first column.
     let f = altera_files().into_iter().find(|p| p.extension().is_some_and(|e| e == "xlsx")).expect("an .xlsx file in the Altera directory");

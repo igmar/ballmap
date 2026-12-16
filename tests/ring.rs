@@ -1,4 +1,5 @@
 //! The pin-ring layout of leaded packages (QFP, QFN, ...): numbering, drawing, and every real leaded package.
+mod common;
 use ballmap::{cells, font, groups, pinout, scene, svg, vendor::Vendor};
 
 const TINY: &str = include_str!("../examples/tiny-pinout.csv");
@@ -68,12 +69,11 @@ fn a_ring_of_the_example_workbooks_is_drawn_too() {
 }
 
 fn lattice_with_tqfp() -> String {
-    let path = std::env::var("BALLMAP_LATTICE_TQFP")
-        .unwrap_or_else(|_| format!("{}/projects/msxdoc/fpga/lattice/ecp5/fpga-sc-02034-3-0-ecp5u-45-pinout.csv", std::env::var("HOME").unwrap_or_default()));
-    std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("Lattice pinout {path} unreadable ({e}); set BALLMAP_LATTICE_TQFP"))
+    common::read("lattice/ecp5/fpga-sc-02034-3-0-ecp5u-45-pinout.csv")
 }
 
 #[test]
+#[ignore = "needs the vendors' pinout files: set BALLMAP_DATA (doc/testing.adoc)"]
 fn the_lattice_tqfp144_is_a_ring_of_36_per_side_that_fits_its_page() {
     let text = lattice_with_tqfp();
     let pkg = pinout::read_pinout(&text, "TQFP144").unwrap();
@@ -87,14 +87,13 @@ fn the_lattice_tqfp144_is_a_ring_of_36_per_side_that_fits_its_page() {
 
 /// Every leaded package of every vendor's files on disk draws without an error (every text fits its cell).
 #[test]
+#[ignore = "needs the vendors' pinout files: set BALLMAP_DATA (doc/testing.adoc)"]
 fn every_leaded_package_on_disk_draws() {
-    let home = std::env::var("HOME").unwrap_or_default();
     let mut files: Vec<std::path::PathBuf> = vec![];
-    for dir in ["lattice/ecp5", "gowin", "altera/cyclone3", "altera/cyclone4e", "altera/max10", "efinix/trion"] {
-        if let Ok(rd) = std::fs::read_dir(format!("{home}/projects/msxdoc/fpga/{dir}")) {
-            files.extend(rd.flatten().map(|f| f.path()).filter(|p| p.extension().is_some_and(|e| matches!(e.to_str(), Some("csv" | "xlsx" | "xls" | "txt")))));
-        }
-    }
+    files.extend(common::files("lattice/ecp5", &["csv"]));
+    files.extend(common::files("gowin", &["xlsx"]));
+    files.extend(common::files_in_subdirs("altera", &["txt", "xls", "xlsx"]));
+    files.extend(common::files_in_subdirs("efinix", &["xlsx"]));
     assert!(files.len() > 10, "{} pinout files found", files.len());
     let mut rings = 0;
     let mut vendors = std::collections::BTreeSet::new();

@@ -1,14 +1,10 @@
+mod common;
 use ballmap::{cells, font, groups, pinout, pins, png, scene, svg};
 use std::collections::BTreeMap;
 
-const LATTICE_REL: &str = "projects/msxdoc/fpga/lattice/ecp5/ecp5u85pinout.csv";
-
-/// The Lattice file: $BALLMAP_PINOUT, else $HOME/projects/msxdoc/fpga/lattice/ecp5/ecp5u85pinout.csv.
-/// Missing = test failure, never a skip.
+/// The Lattice ECP5U-85 pinout (needs the data folder, see `tests/common/mod.rs`).
 fn lattice() -> Option<String> {
-    let path = std::env::var("BALLMAP_PINOUT")
-        .unwrap_or_else(|_| format!("{}/{LATTICE_REL}", std::env::var("HOME").unwrap_or_default()));
-    Some(std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("Lattice pinout {path} unreadable ({e}); set BALLMAP_PINOUT")))
+    Some(common::read("lattice/ecp5/ecp5u85pinout.csv"))
 }
 
 fn run(pins_csv: &str) -> anyhow::Result<Vec<cells::Cell>> {
@@ -43,6 +39,7 @@ fn diff(got: &str, want: &str) -> Vec<String> {
 }
 
 #[test]
+#[ignore = "needs the vendors' pinout files: set BALLMAP_DATA (doc/testing.adoc)"]
 fn golden_cells_match_v4() {
     let cs = run(include_str!("golden/v4_pins.csv")).unwrap();
     let d = diff(&cells::cells_csv(&cs), include_str!("golden/v4_cells.csv"));
@@ -50,6 +47,7 @@ fn golden_cells_match_v4() {
 }
 
 #[test]
+#[ignore = "needs the vendors' pinout files: set BALLMAP_DATA (doc/testing.adoc)"]
 fn planted_swap_is_named() {
     let pins = include_str!("golden/v4_pins.csv");
     let swapped = pins
@@ -63,6 +61,7 @@ fn planted_swap_is_named() {
 }
 
 #[test]
+#[ignore = "needs the vendors' pinout files: set BALLMAP_DATA (doc/testing.adoc)"]
 fn counts_and_grid() {
     let cs = run(include_str!("golden/v4_pins.csv")).unwrap();
     assert_eq!(cs.len(), 554);
@@ -80,6 +79,7 @@ fn counts_and_grid() {
 }
 
 #[test]
+#[ignore = "needs the vendors' pinout files: set BALLMAP_DATA (doc/testing.adoc)"]
 fn svg_is_wellformed_and_has_every_ball() {
     let cs = run(include_str!("golden/v4_pins.csv")).unwrap();
     let s = svg::write_svg(&scene_of(&cs, &groups::colourise(&cs, &[]).unwrap()));
@@ -97,6 +97,7 @@ fn legend_of(ov: &[groups::Override]) -> (String, Vec<String>) {
 }
 
 #[test]
+#[ignore = "needs the vendors' pinout files: set BALLMAP_DATA (doc/testing.adoc)"]
 fn override_makes_one_group() {
     let ov = [groups::parse_group_arg("vid=ADV_D0,ADV_D1").unwrap()];
     let (s, w) = legend_of(&ov);
@@ -107,6 +108,7 @@ fn override_makes_one_group() {
 }
 
 #[test]
+#[ignore = "needs the vendors' pinout files: set BALLMAP_DATA (doc/testing.adoc)"]
 fn override_unmatched_warns() {
     let (_, w) = legend_of(&[groups::parse_group_arg("x=NO_SUCH_NET").unwrap()]);
     assert_eq!(w.len(), 1);
@@ -114,6 +116,7 @@ fn override_unmatched_warns() {
 }
 
 #[test]
+#[ignore = "needs the vendors' pinout files: set BALLMAP_DATA (doc/testing.adoc)"]
 fn net_in_two_groups_is_error() {
     let cs = run(include_str!("golden/v4_pins.csv")).unwrap();
     let ov = [groups::parse_group_arg("a=ADV_D0").unwrap(), groups::parse_group_arg("b=ADV_D*").unwrap()];
@@ -122,6 +125,7 @@ fn net_in_two_groups_is_error() {
 }
 
 #[test]
+#[ignore = "needs the vendors' pinout files: set BALLMAP_DATA (doc/testing.adoc)"]
 fn png_size_equals_svg_size() {
     let cs = run(include_str!("golden/v4_pins.csv")).unwrap();
     let sc = scene_of(&cs, &groups::colourise(&cs, &[]).unwrap());
@@ -132,6 +136,7 @@ fn png_size_equals_svg_size() {
 }
 
 #[test]
+#[ignore = "needs the vendors' pinout files: set BALLMAP_DATA (doc/testing.adoc)"]
 fn input_errors_name_the_item() {
     let l = lattice().unwrap();
     let e = pinout::read_pinout(&l, "CABGA999").unwrap_err().to_string();
@@ -178,6 +183,7 @@ fn missing_in(text: &str, cs: &[cells::Cell]) -> Vec<String> {
 }
 
 #[test]
+#[ignore = "needs the vendors' pinout files: set BALLMAP_DATA (doc/testing.adoc)"]
 fn pdf_has_one_page_and_all_cell_text() {
     let cs = run(include_str!("golden/v4_pins.csv")).unwrap();
     let sc = scene_of(&cs, &groups::colourise(&cs, &[]).unwrap());
@@ -188,6 +194,7 @@ fn pdf_has_one_page_and_all_cell_text() {
 }
 
 #[test]
+#[ignore = "needs the vendors' pinout files: set BALLMAP_DATA (doc/testing.adoc)"]
 fn planted_truncated_net_is_caught() {
     let cs = run(include_str!("golden/v4_pins.csv")).unwrap();
     let mut cut = cs.clone();
@@ -228,6 +235,7 @@ fn assert_layout(sc: &scene::Scene) {
 }
 
 #[test]
+#[ignore = "needs the vendors' pinout files: set BALLMAP_DATA (doc/testing.adoc)"]
 fn big_grid_cabga756_fits_the_page() {
     let pkg = pinout::read_pinout(&lattice().unwrap(), "CABGA756").unwrap();
     let csv = format!("ball,net\n{}", pkg.balls.keys().map(|b| format!("{b},\n")).collect::<String>());
@@ -244,6 +252,7 @@ fn big_grid_cabga756_fits_the_page() {
 }
 
 #[test]
+#[ignore = "needs the vendors' pinout files: set BALLMAP_DATA (doc/testing.adoc)"]
 fn cabga554_page_and_layout() {
     let cs = run(include_str!("golden/v4_pins.csv")).unwrap();
     let sc = scene_of(&cs, &groups::colourise(&cs, &[]).unwrap());
@@ -254,6 +263,7 @@ fn cabga554_page_and_layout() {
 // ---- N2: text fits its cell ----
 
 #[test]
+#[ignore = "needs the vendors' pinout files: set BALLMAP_DATA (doc/testing.adoc)"]
 fn every_cell_text_fits_its_cell() {
     let cs = run(include_str!("golden/v4_pins.csv")).unwrap();
     let sc = scene_of(&cs, &groups::colourise(&cs, &[]).unwrap());
@@ -290,6 +300,7 @@ fn fit_shrinks_last_and_errors_when_hopeless() {
 // ---- N3: one font for SVG, PNG and PDF ----
 
 #[test]
+#[ignore = "needs the vendors' pinout files: set BALLMAP_DATA (doc/testing.adoc)"]
 fn svg_png_pdf_use_the_same_font() {
     let fam = font().family;
     assert_eq!(png::family().unwrap(), fam);
@@ -318,6 +329,7 @@ fn no_font_is_an_error() {
 // ---- small ones ----
 
 #[test]
+#[ignore = "needs the vendors' pinout files: set BALLMAP_DATA (doc/testing.adoc)"]
 fn net_on_nc_ball_and_bare_supply_ball_warn() {
     let pkg = pinout::read_pinout(&lattice().unwrap(), "CABGA554").unwrap();
     let mut p = pins::read_pins(include_str!("golden/v4_pins.csv"), &pkg).unwrap();

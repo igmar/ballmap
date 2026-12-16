@@ -43,6 +43,7 @@ ballmap --pinout ecp5u85pinout.csv --package CABGA554 --pins pins.csv \
 |`doc/design.adoc` |How the program is built: modules, the drawing layout, fonts, checks.
 |`HANDOVER.adoc` |State, history, decisions, known limits and open items, for whoever takes the tool over.
 |`doc/ball-naming-survey.adoc` |Evidence that vendors name balls the same way, and that the ECP5 package gaps are fixed; its limits.
+|`doc/testing.adoc` |The tests, the vendor data folder (`BALLMAP_DATA`), where each file came from, and how the built-in layouts are rebuilt.
 |`examples/` |A made-up four-by-four package with pin list and group file; it needs no vendor file.
 |===
 
@@ -52,11 +53,11 @@ It draws ball-grid packages (BGA) and leaded packages (QFP, QFN: a ring of pins 
 
 * Rust (built with 1.99; edition 2021) and the crates in `Cargo.lock`.
 * A system sans-serif font: the first installed of Helvetica, Arial, Liberation Sans, DejaVu Sans. None installed is an error (the PNG and PDF would have no text).
-* For `cargo test` only: the Lattice ECP5 pinout CSV (see `HANDOVER.adoc`), and `pdfinfo`, `pdftotext`, `pdffonts` from poppler-utils.
+* For the tests that read the vendors' real pinout files (`cargo test -- --include-ignored`): those files and `pdfinfo`, `pdftotext`, `pdffonts` from poppler-utils; see `doc/testing.adoc`. A plain `cargo test` needs none of that.
 
 == Status
 
-Version 0.1.0. All 83 tests pass and `cargo clippy --all-targets` is clean (2026-12-16). Tested on Lattice ECP5, AMD 7-series and Altera Cyclone III/IV E and MAX 10 Gowin GW1N/GW2A and Efinix Trion pinout files only; see "Supported packages" in the user guide for what that means.
+Version 0.1.0. 62 tests pass in a plain `cargo test`, 27 more with the vendors' files (`doc/testing.adoc`) and `cargo clippy --all-targets` is clean (2026-12-16). Tested on Lattice ECP5, AMD 7-series and Altera Cyclone III/IV E and MAX 10 Gowin GW1N/GW2A and Efinix Trion pinout files only; see "Supported packages" in the user guide for what that means.
 
 == License
 

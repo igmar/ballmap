@@ -1,10 +1,9 @@
 //! The built-in package layouts (src/known.rs): consistency, and agreement with the vendor file.
+mod common;
 use ballmap::{packages, pinout, vendor::Vendor};
 
 fn lattice() -> String {
-    let path = std::env::var("BALLMAP_PINOUT")
-        .unwrap_or_else(|_| format!("{}/projects/msxdoc/fpga/lattice/ecp5/ecp5u85pinout.csv", std::env::var("HOME").unwrap_or_default()));
-    std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("Lattice pinout {path} unreadable ({e}); set BALLMAP_PINOUT"))
+    common::read("lattice/ecp5/ecp5u85pinout.csv")
 }
 
 #[test]
@@ -33,6 +32,7 @@ fn cabga554_has_two_empty_rows_and_channels() {
 }
 
 #[test]
+#[ignore = "needs the vendors' pinout files: set BALLMAP_DATA (doc/testing.adoc)"]
 fn every_known_package_matches_the_lattice_file() {
     let text = lattice();
     for info in pinout::list_packages(&text).unwrap() {
@@ -45,6 +45,7 @@ fn every_known_package_matches_the_lattice_file() {
 }
 
 #[test]
+#[ignore = "needs the vendors' pinout files: set BALLMAP_DATA (doc/testing.adoc)"]
 fn planted_missing_and_extra_ball_are_named() {
     let text = lattice();
     let mut pkg = pinout::read_pinout(&text, "CABGA554").unwrap();

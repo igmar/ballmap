@@ -1,0 +1,58 @@
+= ballmap: testing and vendor data
+:toc:
+
+== Two kinds of tests
+
+[cols="1,3"]
+|===
+|`cargo test` |Runs on a clean clone with nothing else installed (Rust and a system sans-serif font): the unit tests and the tests on the *made-up examples* in `examples/`. These cover every reader, every layout (ball grid and pin ring), the three writers, the text fit and the error messages.
+|`cargo test -- --include-ignored` |Also runs the tests that read the *vendors' real pinout files*: they compare the built-in layouts with the files, check that a package name has one ball set across devices, draw every leaded package on disk, and compare the Lattice CABGA554 with the golden cells. They need the data folder below, and for the PDF checks `pdfinfo`, `pdftotext` and `pdffonts` (poppler-utils).
+|===
+
+The vendors' files are the vendors' data: they are not in this repository and the licence of this repository does not cover them. A test that needs them is marked `#[ignore]`; run without the folder it is skipped, run with `--include-ignored` and without `BALLMAP_DATA` it fails with the instruction to set it.
+
+== The data folder
+
+`BALLMAP_DATA` points at a folder with this layout:
+
+----
+lattice/ecp5/*.csv              Lattice ECP5 pinout CSVs
+amd/<folder>/*.txt              AMD 7-series package files (one folder per family, e.g. artix7, kintex7)
+altera/<folder>/*.txt .xls .xlsx   Altera pin-out files (cyclone4e, cyclone3, max10, ...)
+gowin/*.xlsx                    Gowin pinout workbooks
+efinix/<folder>/*.xlsx          Efinix pinout workbooks (trion, ...)
+----
+
+[source,sh]
+----
+BALLMAP_DATA=/path/to/fpga cargo test --release -- --include-ignored
+----
+
+=== What is in it, where it came from (as used for the built-in layouts, 2026-12-16)
+
+[cols="1,3,3"]
+|===
+|Vendor |Files |Source
+|Lattice |`fpga-sc-02032-2-0-ecp5u-12-pinout.csv`, `fpga-sc-02033-2-0-ecp5u-25-pinout.csv`, `fpga-sc-02034-3-0-ecp5u-45-pinout.csv`, `ecp5u85pinout.csv`, and `ecp5um-25`, `-45`, `-85`, `ecp5um5g-25`, `-45`, `-85` (`-pinout.csv`) |The ECP5 page on `www.latticesemi.com/ECP5` (documents FPGA-SC-02032 to 02034 and the UM/UM5G pinouts)
+|AMD |21 files `xc7<device><package>pkg.txt` (Artix-7 FTG256, CPG236, CSG325, FGG484, FBG484; Kintex-7 FBG484) |`download.amd.com/adaptive-socs-and-fpgas/developer/adaptive-socs-and-fpgas/package-pinout-files/a7packages/` and `k7packages/`
+|Altera |`Ep4ce6.txt`, `Ep3c16.txt`, `ep4ce10/15/22/40/75.xls`, `10m02dc.xlsx` |Intel's pin-out page (it refuses scripted downloads: fetched by hand); the two text files as copies from `www.waveshare.com/wiki/Altera_Datasheets`
+|Gowin |`UG105` (GW1N-4), `UG107` (GW1N-1), `UG110` (GW2A-18), `UG113` (GW2A-55), `UG114` (GW1N-9), `UG115` (GW2AR-18), `UG803` (GW1NR-9), `UG824` (GW1NS-4/4C), each `... Pinout.xlsx` |`www.gowinsemi.com`, documentation database (needs a Gowin login)
+|Efinix |`t4`, `t8`, `t13`, `t20`, `t35`, `t55`, `t85`, `t120` `_pinout-v*.xlsx` |`www.efinixinc.com/docs/`, found through `www.efinixinc.com/support/docs.php`
+|===
+
+`doc/ball-naming-survey.adoc` gives the versions, sizes, what each file showed, and the limits.
+
+== Rebuilding the built-in layouts
+
+`src/known.rs` is generated from those files:
+
+[source,sh]
+----
+BALLMAP_DATA=/path/to/fpga python3 -I tools/regen_known.py
+----
+
+The script needs `xlrd` and `openpyxl` (for the Altera, Gowin and Efinix workbooks) and stops if two files of one vendor disagree on a package's ball set. With the folder as described it reproduces `src/known.rs` byte for byte. It leaves out `ecp5u85pinout-v2.csv` (the ionboard variant with an extra column) and any duplicate download named `... (1).xlsx`, which would count as another device. A package that fewer than two device files carry is not built in (`--min-devices` of `tools/gen_known.py`).
+
+== The golden test
+
+`tests/golden/v4_pins.csv` and `v4_cells.csv` are the pin list and the cells of one board's CABGA554 map (the ionboard project, main `9a3ca93`, 2026-11-20). The golden tests draw that board from the Lattice ECP5U-85 file and compare the cells; they also plant a swapped net and a truncated net and check that both are caught.

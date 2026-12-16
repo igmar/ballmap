@@ -1,4 +1,5 @@
 //! The Gowin pinout-workbook reader. The example workbook is made up (`examples/tiny-gowin.xlsx`).
+mod common;
 use ballmap::{cells, font, groups, pinout, scene, svg, vendor::Vendor};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -78,21 +79,14 @@ fn legend_uses_gowin_supply_names_and_a_shared_ball_fits() {
     assert!(s.contains(">IOT3B/MODE1<") && !s.contains("IOT3A/MODE0 &amp; IOT3B/MODE1"), "wrapped at the spaces");
 }
 
-/// Directory with the Gowin workbooks: $BALLMAP_GOWIN_DIR, else $HOME/projects/msxdoc/fpga/gowin. Missing or
-/// without any `.xlsx` is a failure, never a skip.
 fn gowin_files() -> Vec<std::path::PathBuf> {
-    let dir = std::env::var("BALLMAP_GOWIN_DIR").unwrap_or_else(|_| format!("{}/projects/msxdoc/fpga/gowin", std::env::var("HOME").unwrap_or_default()));
-    let v: Vec<_> = std::fs::read_dir(&dir)
-        .unwrap_or_else(|e| panic!("Gowin dir {dir} unreadable ({e}); set BALLMAP_GOWIN_DIR"))
-        .flatten()
-        .map(|f| f.path())
-        .filter(|p| p.extension().is_some_and(|e| e == "xlsx"))
-        .collect();
-    assert!(!v.is_empty(), "no Gowin .xlsx files under {dir}");
+    let v = common::files("gowin", &["xlsx"]);
+    assert!(!v.is_empty(), "no Gowin .xlsx files");
     v
 }
 
 #[test]
+#[ignore = "needs the vendors' pinout files: set BALLMAP_DATA (doc/testing.adoc)"]
 fn every_gowin_file_reads_and_a_package_name_has_one_ball_set() {
     let mut sets: BTreeMap<String, (BTreeSet<String>, String)> = BTreeMap::new();
     for f in gowin_files() {
