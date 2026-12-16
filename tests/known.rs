@@ -70,3 +70,18 @@ fn counts_of_the_known_amd_packages() {
     // Same package name, different vendors: the name alone does not pick a layout.
     assert!(packages::find_named("CABGA256").len() == 1 && packages::find(Vendor::Amd, "CABGA256").is_none());
 }
+
+#[test]
+fn counts_of_the_known_altera_packages() {
+    let want = [("F256", 256, 0), ("U256", 256, 0), ("F484", 484, 0), ("U484", 484, 0), ("M164", 164, 61)];
+    for (name, balls, empty) in want {
+        let k = packages::find(Vendor::Altera, name).unwrap_or_else(|| panic!("{name} not built in"));
+        assert_eq!(packages::balls(k).len(), balls, "{name} balls");
+        assert_eq!(packages::empty_positions(k), empty, "{name} empty positions");
+    }
+    // F780 has 780 balls in a 28 x 28 grid: four positions have none.
+    let k = packages::find(Vendor::Altera, "F780").unwrap();
+    assert_eq!((packages::balls(k).len(), packages::empty_positions(k)), (780, 4));
+    // Packages seen in one device file only are not built in.
+    assert!(packages::find(Vendor::Altera, "F324").is_none() && packages::find(Vendor::Altera, "U324").is_none());
+}

@@ -76,6 +76,28 @@ Total Number of Pins, 256
 * *Errors:* no header, a line with fewer than seven columns, a ball twice, a total that does not match.
 * *Supply, no-connect and reserved balls* are recognised by the function name: `GND*` and `RSVDGND` are ground; `VCCO_*` the I/O supplies (one colour); `VCCINT` the core supply; `VCC*`, `MGTAVCC*`, `MGTAVTT*` (but not `MGTAVTTRCAL*`, a signal), `MGTVCCAUX*` other supplies; `NC` no-connect; other `RSVD*` reserved. Everything else is a signal ball.
 
+== 1c. The Altera (Intel) pin-out text file
+
+Altera publishes one pin table per device (for example `EP4CE6.txt`, Cyclone IV E) with a column per package, as a tab-separated text file, an `.xls`, or (newer families) an `.xlsx`; this section describes the text file, the workbooks are at its end. Detection is by content: `Pin Information for the` near the top and a header row that starts with `Bank Number`. The files are ISO-8859-1 (the title has a registered-trademark sign); the program reads a file that is not UTF-8 as Latin-1.
+
+----
+"Pin Information for the Cyclone(R) IV EP4CE6 Device
+ Version 1.2
+Notes (1), (2), (3)"
+Bank Number<TAB>VREFB Group<TAB>Pin Name / Function<TAB>Optional Function(s)<TAB>Configuration Function<TAB>"F256/
+U256"<TAB>E144 (4)<TAB>DQS for X8/X9 in F256/U256 ...
+B1<TAB>VREFB1N0<TAB>IO<TAB><TAB><TAB>D4<TAB>1<TAB> ...
+(one row per pin; supply pins have no bank; footnote rows at the end)
+----
+
+* *Table:* tab-separated, cells may be quoted and hold line breaks (the title and some headers do); whitespace inside a cell is collapsed. The title block above the header row varies (one to three rows).
+* *Package columns:* the header cells after the fifth column, up to the first one that starts with `DQS` or is empty. A trailing note marker is dropped (`E144 (4)` is `E144`). A cell with a slash names *two packages that share one column*: `F256/ U256` serves both `--package F256` and `--package U256` (Altera lists them together because their ball names are the same).
+* *Ball cell:* the package's ball (or, for a leaded package, pin number) for that pin; empty means the pin has no ball in that package. A ball twice in one column is an error.
+* *Function:* the `Pin Name / Function` cell; for a plain `IO` pin the optional function (`DIFFIO_L1p`) when there is one. The `Configuration Function` is kept but not drawn. *Bank:* `B3` is bank `3`; a blank bank (supply pins) is none.
+* *Kinds by name:* `GND*` ground (`GNDA1` too); `VCCIO*` I/O supplies (one colour); `VCCINT` core; other `VCC*` (`VCCA1`, `VCCD_PLL1`) other supplies, shown without their number; `NC` no-connect; `RESERVED*` and `DNU` reserved; everything else a signal. Rows with no pin name (footnotes) are skipped.
+* *Leaded columns* (`E144`, `Q240`: pin numbers) are listed as not a ball grid and refused when drawn. *Ball grids* seen: F256, U256, M256, F324, F484, U484, F780, M164.
+* *Workbooks* (`.xls`, `.xlsx`, `.xlsm`, `.ods`) are read with calamine, every sheet as rows of text; a whole number in a cell is written without `.0`. Two layouts: (1) the Cyclone IV E `.xls`: the table above on a sheet whose header row starts `Bank Number` (the sheet is called `Pin List`; a header cell can name three packages, `F256/ U256/ M256`); (2) the MAX 10 `.xlsx`: one sheet per package named by its second row, `U324 | Bank Number | VREF | Pin Name/Function | Optional Function(s) | Configuration Function | Dedicated Tx/Rx Channel | ...`, one pin per row with the ball first; the bank may be `1A`, `1B`; a plain `IO` pin with no optional function shows its dedicated channel (`DIFFIO_RX_L1n`). A zip is not opened: unpack it first. The other sheets (`Revision History`, `Reference`) are ignored.
+
 == 2. The pin list (`--pins`)
 
 A CSV with the header `ball,net`: which board net is on which ball.

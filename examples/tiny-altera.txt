@@ -1,0 +1,24 @@
+"Pin Information for the Cyclone® IV EPDEMO1 Device
+ Version 1.0   
+Notes (1), (2)"												
+Bank Number	VREFB Group	Pin Name / Function	Optional Function(s)	Configuration Function	"F016/
+U016"	E016 (4)	DQS for X8/X9 in F016/U016	DQS for X8/X9 in E016			
+		GND			A1	1					
+B1	VREFB1N0	IO	DIFFIO_L1p		A2	2					
+B1	VREFB1N0	IO	DIFFIO_L1n		A3	3					
+		VCCIO1			A4	4					
+B2	VREFB2N0	IO			B1	5					
+B1	VREFB1N0	nCONFIG		nCONFIG	B2	6					
+		VCCINT			B3	7					
+		NC			B4	8					
+B2	VREFB2N0	CLK1	DIFFCLK_0n		C1	9					
+		GNDA1			C2	10					
+B3	VREFB3N0	RESERVED_INPUT			C3	11					
+		VCCA1			C4	12					
+		VCCD_PLL1			D1	13					
+B3	VREFB3N0	IO	DIFFIO_L2p		D2	14					
+B3	VREFB3N0	MSEL0		MSEL0	D3	15					
+		GND			D4	16					
+													
+Notes:												
+(1) Made-up file in the layout of the Altera pin-out text files; not a real device.												

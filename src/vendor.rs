@@ -5,6 +5,7 @@
 pub enum Vendor {
     Lattice,
     Amd,
+    Altera,
 }
 
 /// The class of a ball, from the vendor's name for its function.
@@ -22,6 +23,7 @@ impl Vendor {
         match self {
             Vendor::Lattice => "Lattice",
             Vendor::Amd => "AMD",
+            Vendor::Altera => "Altera",
         }
     }
 
@@ -29,7 +31,7 @@ impl Vendor {
     pub fn core_label(self) -> &'static str {
         match self {
             Vendor::Lattice => "VCC",
-            Vendor::Amd => "VCCINT",
+            Vendor::Amd | Vendor::Altera => "VCCINT",
         }
     }
 
@@ -38,6 +40,7 @@ impl Vendor {
         match self {
             Vendor::Lattice => "VCCIO",
             Vendor::Amd => "VCCO",
+            Vendor::Altera => "VCCIO",
         }
     }
 
@@ -45,6 +48,7 @@ impl Vendor {
         match self {
             Vendor::Lattice => classify_lattice(function),
             Vendor::Amd => classify_amd(function),
+            Vendor::Altera => classify_altera(function),
         }
     }
 }
@@ -85,6 +89,29 @@ fn classify_amd(f: &str) -> Class {
     }
 }
 
+/// Altera: `GND`, `GNDA1` ground; `VCCINT` core, `VCCIO1` I/O supplies (one colour), other `VCC*` supplies;
+/// `NC` no-connect; `RESERVED*` and `DNU` reserved; everything else a signal.
+fn classify_altera(f: &str) -> Class {
+    if f == "NC" {
+        Class::Nc
+    } else if f.starts_with("GND") {
+        Class::Power("GND".into())
+    } else if f.starts_with("VCCIO") {
+        Class::Power(f.to_string())
+    } else if f.starts_with("VCC") {
+        Class::Power(strip_suffix_alpha(f).to_string())
+    } else if f.starts_with("RESERVED") || f == "DNU" {
+        Class::Reserved
+    } else {
+        Class::Signal
+    }
+}
+
+/// `VCCA1` -> `VCCA`, `VCCD_PLL2` -> `VCCD_PLL`: the instance number is not part of the category.
+fn strip_suffix_alpha(f: &str) -> &str {
+    f.trim_end_matches(|c: char| c.is_ascii_digit())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -95,6 +122,19 @@ mod tests {
         assert_eq!(Vendor::Lattice.classify("VCCIO3"), Class::Power("VCCIO3".into()));
         assert_eq!(Vendor::Lattice.classify("NC"), Class::Nc);
         assert_eq!(Vendor::Lattice.classify("PL11A"), Class::Signal);
+    }
+
+    #[test]
+    fn altera_rules() {
+        let c = |f| Vendor::Altera.classify(f);
+        assert_eq!(c("GNDA2"), Class::Power("GND".into()));
+        assert_eq!(c("VCCIO3"), Class::Power("VCCIO3".into()));
+        assert_eq!(c("VCCINT"), Class::Power("VCCINT".into()));
+        assert_eq!(c("VCCD_PLL2"), Class::Power("VCCD_PLL".into()));
+        assert_eq!(c("NC"), Class::Nc);
+        assert_eq!(c("RESERVED_INPUT"), Class::Reserved);
+        assert_eq!(c("nCONFIG"), Class::Signal);
+        assert_eq!(c("DIFFIO_L1p"), Class::Signal);
     }
 
     #[test]

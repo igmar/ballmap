@@ -114,10 +114,13 @@ pub fn read_pinout(text: &str, package: &str) -> Result<Package> {
     Ok(Package { name: package.to_string(), balls, vendor: Vendor::Lattice, device: None })
 }
 
-/// Read a pinout file of any supported vendor. A Lattice file has many packages and needs `package`; an AMD
-/// file is for one package, which `package` may name (it must then be that one).
+/// Read a pinout file of any supported vendor. A Lattice or Altera file has many packages and needs `package`;
+/// an AMD file is for one package, which `package` may name (it must then be that one).
 pub fn read_any(text: &str, package: Option<&str>) -> Result<Package> {
-    if crate::amd::is_amd(text) {
+    if crate::altera::is_altera(text) {
+        let p = package.context("--package is required for this file (--list-packages shows the names in it)")?;
+        crate::altera::read_altera(text, p)
+    } else if crate::amd::is_amd(text) {
         let pkg = crate::amd::read_amd(text)?;
         if let Some(p) = package {
             if p != pkg.name {
@@ -133,11 +136,71 @@ pub fn read_any(text: &str, package: Option<&str>) -> Result<Package> {
 
 /// The packages of a pinout file of any supported vendor.
 pub fn list_any(text: &str) -> Result<Vec<PackageInfo>> {
-    if crate::amd::is_amd(text) {
+    if crate::altera::is_altera(text) {
+        crate::altera::list_altera(text)
+    } else if crate::amd::is_amd(text) {
         let pkg = crate::amd::read_amd(text)?;
         let grid = pkg.balls.keys().all(|b| is_grid_name(b));
         Ok(vec![PackageInfo { name: pkg.name, balls: pkg.balls.len(), grid }])
     } else {
         list_packages(text)
+    }
+}
+
+/// Which vendor's file this is, from the content.
+pub fn detect(text: &str) -> Vendor {
+    if crate::altera::is_altera(text) {
+        Vendor::Altera
+    } else if crate::amd::is_amd(text) {
+        Vendor::Amd
+    } else {
+        Vendor::Lattice
+    }
+}
+
+/// Read a text file; a file that is not UTF-8 (the Altera files are ISO-8859-1) is read byte for byte as Latin-1.
+pub fn read_file(path: &str) -> Result<String> {
+    let bytes = std::fs::read(path).with_context(|| path.to_string())?;
+    Ok(String::from_utf8(bytes.clone()).unwrap_or_else(|_| bytes.iter().map(|&b| b as char).collect()))
+}
+
+/// An input file: text, or a workbook read as sheets.
+pub enum Source {
+    Text(String),
+    Sheets(Vec<crate::sheets::Sheet>),
+}
+
+/// Load a pinout file: `.xls`, `.xlsx`, `.xlsm` and `.ods` as workbooks, anything else as text.
+pub fn load(path: &str) -> Result<Source> {
+    if crate::sheets::is_workbook_path(path) {
+        Ok(Source::Sheets(crate::sheets::read_workbook(path)?))
+    } else {
+        Ok(Source::Text(read_file(path)?))
+    }
+}
+
+pub fn detect_source(src: &Source) -> Vendor {
+    match src {
+        Source::Text(t) => detect(t),
+        Source::Sheets(_) => Vendor::Altera,
+    }
+}
+
+pub fn list_source(src: &Source) -> Result<Vec<PackageInfo>> {
+    match src {
+        Source::Text(t) => list_any(t),
+        Source::Sheets(s) if crate::altera::is_altera_sheets(s) => crate::altera::list_altera_sheets(s),
+        Source::Sheets(_) => bail!("this workbook is not a known pinout layout (Altera pin-out workbooks are read)"),
+    }
+}
+
+pub fn read_source(src: &Source, package: Option<&str>) -> Result<Package> {
+    match src {
+        Source::Text(t) => read_any(t, package),
+        Source::Sheets(s) if crate::altera::is_altera_sheets(s) => {
+            let p = package.context("--package is required for this file (--list-packages shows the names in it)")?;
+            crate::altera::read_altera_sheets(s, p)
+        }
+        Source::Sheets(_) => bail!("this workbook is not a known pinout layout (Altera pin-out workbooks are read)"),
     }
 }

@@ -3,7 +3,7 @@
 
 Draws an FPGA *ball map*: a top view of a ball-grid-array (BGA) package, one cell per ball, each cell showing the ball name, the board net on it and the package function. One drawing, three outputs: SVG, PNG and PDF.
 
-It was written for the ionboard PCB project (a Lattice ECP5 LFE5U-85F on a CABGA554 package) to check a schematic's pin assignment by eye. It reads a vendor pinout file (Lattice ECP5 CSV or AMD 7-series package file; more vendors planned) and a pin list, and has no built-in device data except the ball positions of known packages (used to check the file).
+It was written for the ionboard PCB project (a Lattice ECP5 LFE5U-85F on a CABGA554 package) to check a schematic's pin assignment by eye. It reads a vendor pinout file (Lattice ECP5 CSV, AMD 7-series package file or Altera pin-out text or spreadsheet file; more vendors planned) and a pin list, and has no built-in device data except the ball positions of known packages (used to check the file).
 
 == Quick start
 
@@ -54,4 +54,4 @@ ballmap --pinout ecp5u85pinout.csv --package CABGA554 --pins pins.csv \
 
 == Status
 
-Version 0.1.0. All 48 tests pass and `cargo clippy --all-targets` is clean (2026-12-16). Tested on Lattice ECP5 and AMD 7-series pinout files only; see "Supported packages" in the user guide for what that means.
+Version 0.1.0. All 59 tests pass and `cargo clippy --all-targets` is clean (2026-12-16). Tested on Lattice ECP5, AMD 7-series and Altera Cyclone III/IV E and MAX 10 pinout files only; see "Supported packages" in the user guide for what that means.

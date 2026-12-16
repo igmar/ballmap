@@ -35,10 +35,10 @@ enum Cmd {
 
 #[derive(clap::Args)]
 struct Args {
-    /// Vendor pinout file: a Lattice pinout CSV or an AMD package .txt (detected from the content)
+    /// Vendor pinout file: a Lattice pinout CSV, an AMD package .txt or an Altera pin-out .txt, .xls or .xlsx (detected from the content)
     #[arg(long)]
     pinout: String,
-    /// Package column name, e.g. CABGA554 (Lattice files; an AMD file holds one package and needs none)
+    /// Package name, e.g. CABGA554 (Lattice, Altera: a column of the file; an AMD file holds one package and needs none)
     #[arg(long)]
     package: Option<String>,
     /// Pin list CSV `ball,net`. Without it the package view is drawn from the pinout file alone
@@ -104,17 +104,17 @@ fn main() -> Result<()> {
         return Ok(());
     }
     let a = cli.draw.context("missing arguments; see --help")?;
-    let pinout_text = fs::read_to_string(&a.pinout).with_context(|| a.pinout.clone())?;
+    let source = pinout::load(&a.pinout)?;
     if a.list_packages {
-        let vendor = if ballmap::amd::is_amd(&pinout_text) { ballmap::vendor::Vendor::Amd } else { ballmap::vendor::Vendor::Lattice };
-        for p in pinout::list_any(&pinout_text)? {
+        let vendor = pinout::detect_source(&source);
+        for p in pinout::list_source(&source)? {
             let built_in = if packages::find(vendor, &p.name).is_some() { ", layout built in" } else { "" };
             let grid = if p.grid { "ball grid" } else { "not a ball grid (not drawn)" };
             println!("{}: {} balls, {grid}{built_in}", p.name, p.balls);
         }
         return Ok(());
     }
-    let pkg = pinout::read_any(&pinout_text, a.package.as_deref())?;
+    let pkg = pinout::read_source(&source, a.package.as_deref())?;
     let package = pkg.name.clone();
     if let Some(e) = cells::grid_error(&pkg) {
         anyhow::bail!("{e}");

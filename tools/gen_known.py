@@ -1,15 +1,18 @@
 #!/usr/bin/env python3
 """Writes src/known.rs: the ball layouts of the BGA packages, from the vendors' pinout files.
 
-Usage: python3 -I tools/gen_known.py OUT.rs [--lattice FILE.csv ...] [--amd FILE.txt ...]
+Usage: python3 -I tools/gen_known.py OUT.rs [--min-devices N] [--lattice FILE.csv ...] [--amd FILE.txt ...]
+                                          [--altera FILE.txt|.xls|.xlsx ...]
 
 Lattice files are the pinout CSVs (one column per package); AMD files are the ASCII package files (one device
-and package per file, e.g. xc7a35tftg256pkg.txt). Leaded packages are skipped. A package name must give the
-same ball set in every file of its vendor and family; otherwise the script stops. Rows run from the first to the
+and package per file, e.g. xc7a35tftg256pkg.txt); Altera files are the pin-out tables (.txt, .xls, or the MAX 10
+.xlsx with one sheet per package). Leaded packages are skipped, and so is a package that fewer than N devices
+(default 2) carry. A package name must give the same ball set in every file of its vendor and family; otherwise
+the script stops. Rows run from the first to the
 last row of the JEDEC lettering, empty rows included; each row is a string of `o` (ball) and `.` (no ball),
 column 1 first.
 """
-import csv, re, sys
+import csv, io, re, sys
 
 JED = "ABCDEFGHJKLMNPRTUVWY"
 SEQ = list(JED) + [a + b for a in JED for b in JED]
@@ -53,23 +56,77 @@ def read_amd(path):
     return ("AMD", "7 series"), {m.group(2).upper(): balls}
 
 
+def norm(c):
+    return re.sub(r"\s+", " ", str(c).strip())
+
+
+def altera_names(header):
+    header = re.sub(r" \(\d+\)$", "", header)
+    return [x.strip().replace(" ", "") for x in header.split("/") if x.strip()]
+
+
+def altera_rows(path):
+    """Rows of the pin table (txt, xls) as lists of strings, or the sheets of a workbook (xlsx)."""
+    if path.lower().endswith(".xlsx"):
+        import openpyxl
+        wb = openpyxl.load_workbook(path, read_only=True)
+        return [(ws.title, [[norm(c) if c is not None else "" for c in r] for r in ws.iter_rows(values_only=True)]) for ws in wb.worksheets]
+    if path.lower().endswith(".xls"):
+        import xlrd
+        wb = xlrd.open_workbook(path)
+        out = []
+        for sh in wb.sheets():
+            out.append((sh.name, [[norm(sh.cell_value(r, c)).removesuffix(".0") if isinstance(sh.cell_value(r, c), float) else norm(sh.cell_value(r, c)) for c in range(sh.ncols)] for r in range(sh.nrows)]))
+        return out
+    text = open(path, encoding="latin-1").read()
+    return [("text", [[norm(c) for c in r] for r in csv.reader(io.StringIO(text), delimiter="\t")])]
+
+
+def read_altera(path):
+    sheets = altera_rows(path)
+    title = " ".join(c for _, rows in sheets for r in rows[:3] for c in r if "Pin Information for" in c)
+    family = "MAX 10" if re.search(r"MAX\W*10", title) else "Cyclone III/IV E"
+    out = {}
+    for _, rows in sheets:
+        hi = next((i for i, r in enumerate(rows[:8]) if r and r[0].startswith("Bank Number")), None)
+        if hi is not None:  # one table, a column per package (or per group of packages)
+            head = rows[hi]
+            for i, c in enumerate(head[5:], 5):
+                if not c or c.startswith("DQS"):
+                    break
+                balls = {r[i] for r in rows[hi + 1:] if len(r) > i and len(r) > 2 and r[2] and r[i]}
+                for n in altera_names(c):
+                    if balls and all(GRID.fullmatch(b) for b in balls):
+                        out[n] = balls
+        elif len(rows) > 2 and len(rows[1]) > 1 and rows[1][1].startswith("Bank Number"):  # MAX 10: a sheet per package
+            balls = {r[0] for r in rows[2:] if len(r) > 3 and r[0] and r[3]}
+            if balls and all(GRID.fullmatch(b) for b in balls):
+                out[rows[1][0]] = balls
+    return ("Altera", family), out
+
+
 def main():
     args = sys.argv[1:]
-    out_path, files, mode = args[0], [], None
-    for a in args[1:]:
-        if a in ("--lattice", "--amd"):
+    out_path, files, mode, min_devices = args[0], [], None, 2
+    it = iter(args[1:])
+    for a in it:
+        if a == "--min-devices":
+            min_devices = int(next(it))
+        elif a in ("--lattice", "--amd", "--altera"):
             mode = a
         else:
             files.append((mode, a))
     seen = {}  # (vendor, family, package) -> (balls, first file, count)
     for mode, f in files:
-        key, pkgs = read_lattice(f) if mode == "--lattice" else read_amd(f)
+        key, pkgs = {"--lattice": read_lattice, "--amd": read_amd, "--altera": read_altera}[mode](f)
         for name, balls in pkgs.items():
             k = key + (name,)
             if k in seen and seen[k][0] != balls:
                 sys.exit(f"{k}: {f} differs from {seen[k][1]}")
             first = seen[k][1] if k in seen else f
             seen[k] = (balls, first, (seen[k][2] if k in seen else 0) + 1)
+    skipped = sorted(k for k, v in seen.items() if v[2] < min_devices)
+    seen = {k: v for k, v in seen.items() if v[2] >= min_devices}
     lines = [
         "//! Ball layouts of BGA packages (generated by tools/gen_known.py; do not edit).",
         "//! Source: the vendors' pinout files named in doc/ball-naming-survey.adoc; every device that has a",
@@ -102,6 +159,8 @@ def main():
     open(out_path, "w").write("\n".join(lines) + "\n")
     for (vendor, family, name), (balls, f, n) in sorted(seen.items()):
         print(f"{vendor} {family} {name}: {len(balls)} balls, {n} file(s)")
+    for k in skipped:
+        print(f"skipped (fewer than {min_devices} device files): {' '.join(k)}")
 
 
 main()

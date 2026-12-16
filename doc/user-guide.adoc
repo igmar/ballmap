@@ -11,7 +11,7 @@ The input formats are in xref:input-formats.adoc[input-formats.adoc]. The progra
 
 === Vendors
 
-The program reads the pinout files of Lattice (the ECP5 pinout CSVs) and AMD/Xilinx (the 7-series package `.txt` files); the vendor is detected from the file. Everything below works for both. An AMD file holds one package, so `--package` is not needed for it; the legend then names AMD's supplies (`VCCINT`, `VCCO`) instead of Lattice's (`VCC`, `VCCIO`). Altera, Gowin and Efinix are planned (see `HANDOVER.adoc`).
+The program reads the pinout files of Lattice (the ECP5 pinout CSVs), AMD/Xilinx (the 7-series package `.txt` files) and Altera/Intel (the pin-out `.txt`, `.xls` and `.xlsx` files); the vendor is detected from the file. Everything below works for all three. An AMD file holds one package, so `--package` is not needed for it; a Lattice or Altera file has several and needs `--package` (`--list-packages` shows the names; an Altera column such as `F256/ U256` serves both names). The legend names the vendor's supplies: Lattice `VCC` and `VCCIO`, AMD `VCCINT` and `VCCO`, Altera `VCCINT` and `VCCIO`. Gowin and Efinix are planned (see `HANDOVER.adoc`).
 
 === List the packages of a pinout file
 
@@ -63,7 +63,7 @@ ballmap packages              # list the built-in layouts
 ballmap packages CABGA554     # print one layout as a grid (o = ball, . = none)
 ----
 
-The positions that carry a ball are built in for the Lattice ECP5 BGA packages (CABGA256, CSFBGA285, CABGA381, CABGA554, CABGA756) and the AMD 7-series packages FTG256, CPG236, CSG325, FGG484 and FBG484. When a pinout file is drawn and its package has a built-in layout, the file's ball set is compared with it; a difference is a warning that names balls. See xref:ball-naming-survey.adoc[ball-naming-survey.adoc] for the evidence and limits.
+The positions that carry a ball are built in for the Lattice ECP5 BGA packages (CABGA256, CSFBGA285, CABGA381, CABGA554, CABGA756) and the AMD 7-series packages FTG256, CPG236, CSG325, FGG484 and FBG484. the Altera Cyclone III/IV E packages F256, U256, F484, U484, F780 and M164 (two to five devices each; EP4CE115 and the other families were not seen). When a pinout file is drawn and its package has a built-in layout, the file's ball set is compared with it; a difference is a warning that names balls. See xref:ball-naming-survey.adoc[ball-naming-survey.adoc] for the evidence and limits.
 
 === Netlist
 
