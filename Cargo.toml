@@ -14,7 +14,7 @@ clap = { version = "4", features = ["derive"] }
 csv = "1"
 resvg = "0.46"
 svg2pdf = "0.13"
-roxmltree = "0.20"
+roxmltree = "0.21"
 fontdb = "0.23"
 ttf-parser = "0.25"
 calamine = "0.40.0"

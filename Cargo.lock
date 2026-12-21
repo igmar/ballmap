@@ -114,7 +114,7 @@ dependencies = [
  "fontdb",
  "regex",
  "resvg 0.46.0",
- "roxmltree 0.20.0",
+ "roxmltree 0.21.1",
  "svg2pdf",
  "ttf-parser",
 ]
